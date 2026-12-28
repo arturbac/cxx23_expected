@@ -526,6 +526,26 @@ static void do_test(test_result & result)
         expected<counted_t, int> const moved{std::move(source)};
         constexpr_test(moved->copies == 0 and moved->moves == 1, "the move constructor did not move a value");
         }
+        // value_or makes its result in place: cl 19.52 copied or moved the result of a conditional operator once more
+        {
+        expected<counted_t, int> source{in_place};
+        counted_t const result_value{std::move(source).value_or(counted_t{})};
+        constexpr_test(result_value.copies == 0 and result_value.moves == 1, "value_or && did not move a value once");
+        }
+        {
+        expected<counted_t, int> const source{in_place};
+        counted_t const result_value{source.value_or(counted_t{})};
+        constexpr_test(
+          result_value.copies == 1 and result_value.moves == 0, "value_or const & did not copy a value once"
+        );
+        }
+        {
+        expected<counted_t, int> const source{unexpect, 1};
+        counted_t const result_value{source.value_or(counted_t{})};
+        constexpr_test(
+          result_value.copies == 0 and result_value.moves == 1, "value_or did not move the default value once"
+        );
+        }
       return test_result{test_result::succeed};
       }
     };

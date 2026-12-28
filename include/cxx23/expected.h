@@ -727,7 +727,9 @@ public:
   ) -> value_type
     requires value_copy_constructible and std::is_convertible_v<U, value_type>
     {
-    return has_value_ ? value_ : static_cast<value_type>(std::forward<U>(default_value));
+    if(has_value_)
+      return value_;
+    return static_cast<value_type>(std::forward<U>(default_value));
     }
 
   template<typename U = std::remove_cv_t<value_type>>
@@ -737,7 +739,9 @@ public:
   ) -> value_type
     requires value_move_constructible and std::is_convertible_v<U, value_type>
     {
-    return has_value_ ? static_cast<value_type &&>(value_) : static_cast<value_type>(std::forward<U>(default_value));
+    if(has_value_)
+      return static_cast<value_type &&>(value_);
+    return static_cast<value_type>(std::forward<U>(default_value));
     }
 
   template<typename F>
