@@ -52,9 +52,13 @@ same translation unit.
 
 ## Relocation
 
-`cxx23::expected<T, E>` declares `consteval auto adl_decl_trivially_relocatable(expected<T, E> const *) -> bool` in the
-namespace `cxx23`; the declaration also covers `expected<void, E>`. It is true when the value (or `void`) and the error
-relocate by copying the memory: their move and destruction are trivial, or the type declares the same function for itself.
+The namespace `cxx23` declares
+`template<concepts::is_expected expected_type> consteval auto adl_decl_trivially_relocatable(expected_type const *) -> bool`;
+the declaration also covers `expected<void, E>`. It is true when the value (or `void`) and the error relocate by copying
+the memory: their move and destruction are trivial, or the type declares the same function for itself. A const value
+counts as the same type without const, because the expected stores it without const. The parameter is deduced as the
+exact type, so a class derived from expected is not covered: its own members may not allow relocation by copying the
+memory, and it declares the function for itself when they do.
 Containers that find this function by argument dependent lookup, like those of
 [small_vectors](https://github.com/arturbac/small_vectors), move an expected by copying the memory without another header.
 

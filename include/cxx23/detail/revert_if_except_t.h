@@ -11,11 +11,14 @@
 
 namespace cxx23::detail
   {
+// T without a concept: only the swap and the assignment of expected use it, and their constraints already require the
+// move of T; a concept here would repeat them
 template<bool use_noexcept, typename T>
 struct revert_if_except_t : revert_address_t<use_noexcept, T>
   {
   T value;
 
+  // parentheses, not braces: braces would choose a constructor of T from std::initializer_list
   constexpr explicit revert_if_except_t(T && v) : value(std::move(v)) {}
 
   revert_if_except_t(revert_if_except_t const &) = delete;
@@ -35,7 +38,7 @@ struct revert_if_except_t : revert_address_t<use_noexcept, T>
     requires use_noexcept
   = default;
 
-  constexpr T && release() noexcept [[clang::lifetimebound]]
+  constexpr auto release() noexcept [[clang::lifetimebound]] -> T &&
     {
     if constexpr(not use_noexcept)
       this->release_address = nullptr;

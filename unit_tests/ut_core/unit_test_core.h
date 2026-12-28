@@ -83,11 +83,11 @@ constexpr test_result
 
 ///\brief the same check; at runtime a failure prints the message, in constant evaluation it stops the compilation
 template<compatibile_test_result test_result_type>
-constexpr test_result constexpr_test(
+constexpr auto constexpr_test(
   test_result_type expression,
   std::string_view const message,
   source_location const location = source_location::current()
-)
+) -> test_result
   {
   if consteval
     {

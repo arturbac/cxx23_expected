@@ -408,9 +408,7 @@ struct counted_t
   constexpr counted_t(counted_t const & other) noexcept : copies{other.copies + 1}, moves{other.moves} {}
 
   constexpr counted_t(counted_t && other) noexcept : copies{other.copies}, moves{other.moves + 1}
-    {
-    other.moved_from = true;
-    }
+    { other.moved_from = true; }
 
   auto operator=(counted_t const &) -> counted_t & = delete;
   auto operator=(counted_t &&) -> counted_t & = delete;
