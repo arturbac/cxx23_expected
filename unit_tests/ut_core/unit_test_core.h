@@ -40,18 +40,16 @@ struct test_result
 
   constexpr test_result & operator|=(test_result rh) noexcept
     {
-    value_ = value_ == failed || rh.value_ == failed ? failed : succeed;
+    value_ = value_ == failed or rh.value_ == failed ? failed : succeed;
     return *this;
     }
 
   constexpr test_result operator|(test_result rh) noexcept
-    {
-    return test_result{value_ == failed || rh.value_ == failed ? failed : succeed};
-    }
+    { return test_result{value_ == failed or rh.value_ == failed ? failed : succeed}; }
   };
 
 template<typename T, typename... U>
-concept is_any_of = (std::same_as<T, U> || ...);
+concept is_any_of = (std::same_as<T, U> or ...);
 
 template<typename test_result_type>
 concept compatibile_test_result = is_any_of<test_result_type, bool, test_result>;
@@ -62,7 +60,7 @@ constexpr test_result
   {
   if(std::is_constant_evaluated())
     {
-    if(!expression)
+    if(not expression)
       throw;
     return test_result{expression};
     }
@@ -177,7 +175,7 @@ namespace detail
       using next_test = typename templ_list::next_elem;
       using ptr_type = test_type const *;
       test_result res = test(ptr_type{});
-      if constexpr(!std::is_same_v<void, next_test>)
+      if constexpr(not std::is_same_v<void, next_test>)
         res |= test_invoke<next_test>::do_run(test);
       return res;
       }
@@ -247,7 +245,7 @@ namespace detail
       using next_test = typename templ_list::next_elem;
 
       test_result res = do_run_sec<test_type>(test);
-      if constexpr(!std::is_same_v<void, next_test>)
+      if constexpr(not std::is_same_v<void, next_test>)
         res |= test_invoke_dual<next_test, templ_list2>::do_run(test);
       return res;
       }
@@ -261,7 +259,7 @@ namespace detail
       using ptr_type1 = test_type1 const *;
       using ptr_type2 = test_type2 const *;
       test_result res = test(ptr_type1{}, ptr_type2{});
-      if constexpr(!std::is_same_v<void, next_test>)
+      if constexpr(not std::is_same_v<void, next_test>)
         res |= test_invoke_dual<templ_list, next_test>::template do_run_sec<test_type1>(test);
       return res;
       }
@@ -413,10 +411,10 @@ struct [[clang::trivial_abi]] non_trivial_ptr
 
   constexpr bool operator==(non_trivial_ptr const & r) const noexcept
     {
-    if(value_ != nullptr && r.value_ != nullptr)
+    if(value_ != nullptr and r.value_ != nullptr)
       return *value_ == *r.value_;
 
-    return value_ == nullptr && r.value_ == nullptr;
+    return value_ == nullptr and r.value_ == nullptr;
     }
 
   constexpr bool operator==(int r) const noexcept

@@ -35,9 +35,9 @@ using namespace cxx23;
 static_assert(concepts::not_expected<int>);
 static_assert(concepts::not_expected<void>);
 static_assert(concepts::not_expected<non_trivial>);
-static_assert(!concepts::not_expected<expected<void, int>>);
-static_assert(!concepts::not_expected<expected<int, int>>);
-static_assert(!concepts::not_expected<expected<non_trivial, int>>);
+static_assert(not concepts::not_expected<expected<void, int>>);
+static_assert(not concepts::not_expected<expected<int, int>>);
+static_assert(not concepts::not_expected<expected<non_trivial, int>>);
 
 namespace relocation_test
   {
@@ -49,7 +49,7 @@ struct marked
   constexpr marked(marked && other) noexcept : value{other.value} {}
   };
 
-consteval bool adl_decl_trivially_relocatable(marked const *) { return true; }
+consteval auto adl_decl_trivially_relocatable(marked const *) -> bool { return true; }
 
 // the check of the containers of small_vectors (small_vectors::concepts::explicit_trivially_relocatable)
 template<typename T>
@@ -59,7 +59,7 @@ concept small_vectors_marker = requires(T const * value) {
 };
 
 static_assert(concepts::trivially_relocatable<marked>);
-static_assert(!concepts::trivially_relocatable<non_trivial>);
+static_assert(not concepts::trivially_relocatable<non_trivial>);
 
 static_assert(small_vectors_marker<expected<int, int>>);
 static_assert(small_vectors_marker<expected<void, int>>);
@@ -67,10 +67,10 @@ static_assert(small_vectors_marker<expected<marked, int>>);
 static_assert(small_vectors_marker<expected<int, marked>>);
 static_assert(small_vectors_marker<expected<void, marked>>);
 static_assert(small_vectors_marker<expected<expected<marked, int>, test_error>>);
-static_assert(!small_vectors_marker<expected<non_trivial, int>>);
-static_assert(!small_vectors_marker<expected<int, non_trivial>>);
-static_assert(!small_vectors_marker<expected<void, non_trivial>>);
-static_assert(!small_vectors_marker<expected<marked, non_trivial>>);
+static_assert(not small_vectors_marker<expected<non_trivial, int>>);
+static_assert(not small_vectors_marker<expected<int, non_trivial>>);
+static_assert(not small_vectors_marker<expected<void, non_trivial>>);
+static_assert(not small_vectors_marker<expected<marked, non_trivial>>);
   }  // namespace relocation_test
 
 template<typename expected_return_type>
@@ -92,8 +92,8 @@ consteval bool test_ref()
   {
   expected<int, int> v{};
   expected<void, int> v2{};
-  return std::is_same_v<decltype(v.value()), int &> && std::is_same_v<decltype(*v), int &>
-         && std::is_same_v<decltype(v2.value()), void> && std::is_same_v<decltype(*v2), void>;
+  return std::is_same_v<decltype(v.value()), int &> and std::is_same_v<decltype(*v), int &>
+         and std::is_same_v<decltype(v2.value()), void> and std::is_same_v<decltype(*v2), void>;
   }
 
 static_assert(test_ref());
@@ -101,7 +101,7 @@ static_assert(test_ref());
 consteval bool test_const_ref()
   {
   expected<int, int> const v{};
-  return std::is_same_v<decltype(v.value()), int const &> && std::is_same_v<decltype(*v), int const &>;
+  return std::is_same_v<decltype(v.value()), int const &> and std::is_same_v<decltype(*v), int const &>;
   }
 
 static_assert(test_const_ref());
@@ -109,9 +109,9 @@ static_assert(test_const_ref());
 consteval bool test_rref()
   {
   return std::is_same_v<decltype(expected<int, int>{}.value()), int &&>
-         && std::is_same_v<decltype(*expected<int, int>{}), int &&>
-         && std::is_same_v<decltype(expected<void, int>{}.value()), void>
-         && std::is_same_v<decltype(*expected<void, int>{}), void>;
+         and std::is_same_v<decltype(*expected<int, int>{}), int &&>
+         and std::is_same_v<decltype(expected<void, int>{}.value()), void>
+         and std::is_same_v<decltype(*expected<void, int>{}), void>;
   }
 
 static_assert(test_rref());
@@ -119,7 +119,7 @@ static_assert(test_rref());
 consteval bool test_const_rref()
   {
   return std::is_same_v<decltype(std::add_const_t<expected<int, int>>{}.value()), int const &&>
-         && std::is_same_v<decltype(*std::add_const_t<expected<int, int>>{}), int const &&>;
+         and std::is_same_v<decltype(*std::add_const_t<expected<int, int>>{}), int const &&>;
   }
 
 static_assert(test_const_rref());
@@ -131,7 +131,7 @@ consteval bool test_ref()
   {
   expected<int, int> v{};
   expected<void, int> v2{};
-  return std::is_same_v<decltype(v.error()), int &> && std::is_same_v<decltype(v2.error()), int &>;
+  return std::is_same_v<decltype(v.error()), int &> and std::is_same_v<decltype(v2.error()), int &>;
   }
 
 static_assert(test_ref());
@@ -140,7 +140,7 @@ consteval bool test_const_ref()
   {
   expected<int, int> const v{};
   expected<void, int> const v2{};
-  return std::is_same_v<decltype(v.error()), int const &> && std::is_same_v<decltype(v2.error()), int const &>;
+  return std::is_same_v<decltype(v.error()), int const &> and std::is_same_v<decltype(v2.error()), int const &>;
   }
 
 static_assert(test_const_ref());
@@ -148,7 +148,7 @@ static_assert(test_const_ref());
 consteval bool test_rref()
   {
   return std::is_same_v<decltype(expected<int, int>{}.error()), int &&>
-         && std::is_same_v<decltype(expected<void, int>{}.error()), int &&>;
+         and std::is_same_v<decltype(expected<void, int>{}.error()), int &&>;
   }
 
 static_assert(test_rref());
@@ -156,7 +156,7 @@ static_assert(test_rref());
 consteval bool test_const_rref()
   {
   return std::is_same_v<decltype(std::add_const_t<expected<int, int>>{}.error()), int const &&>
-         && std::is_same_v<decltype(std::add_const_t<expected<void, int>>{}.error()), int const &&>;
+         and std::is_same_v<decltype(std::add_const_t<expected<void, int>>{}.error()), int const &&>;
   }
 
 static_assert(test_const_rref());
@@ -276,19 +276,19 @@ static void do_test(test_result & result)
         }
         {
         expected_type ex{unexpect, error_type{4}};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
         unexpected_type const ue{error_type{4}};
         expected_type ex{ue};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
         unexpected_type ue{error_type{4}};
         expected_type ex{std::move(ue)};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
       return {};
@@ -325,28 +325,28 @@ static void do_test(test_result & result)
         unexpected_type const ue{error_type{4}};
         expected_type ex{value_type{2}};
         ex = ue;
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
         unexpected_type ue{error_type{4}};
         expected_type ex{in_place, value_type{2}};
         ex = std::move(ue);
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
         unexpected_type ue{error_type{4}};
         expected_type ex{unexpect, error_type{2}};
         ex = std::move(ue);
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
         expected_type ue{unexpect, error_type{4}};
         expected_type ex{unexpect, error_type{2}};
         ex = std::move(ue);
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
@@ -359,7 +359,7 @@ static void do_test(test_result & result)
         constexpr_test(ex.value() == value_type{2});
         expected_type ue{unexpect, error_type{4}};
         ex = ue;
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
@@ -372,7 +372,7 @@ static void do_test(test_result & result)
         constexpr_test(ex.value() == value_type{2});
         expected_type ue{unexpect, error_type{4}};
         ex = ue;
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
       return {};
@@ -403,14 +403,14 @@ static void do_test(test_result & result)
       unexpected const un{uint8_t(2)};
       expected<uint8_t, uint16_t> ex1{un};
       expected<int, int> ex2(ex1);
-      constexpr_test(!ex2.has_value());
+      constexpr_test(not ex2.has_value());
       constexpr_test(ex2.error() == 2);
       constexpr_test(implicit_test<expected<int, int>>(un).error() == 2);
       }
       {
       expected<uint8_t, uint16_t> ex1{unexpected(uint8_t(2))};
       expected<int, int> ex2(ex1);
-      constexpr_test(!ex2.has_value());
+      constexpr_test(not ex2.has_value());
       constexpr_test(ex2.error() == 2);
       constexpr_test(implicit_test<expected<int, int>>(unexpected(uint8_t(2))).error() == 2);
       }
@@ -458,19 +458,19 @@ static void do_test(test_result & result)
         }
         {
         expected_type ex{unexpect, error_type{4}};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
         unexpected_type const ue{error_type{4}};
         expected_type ex{ue};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
         unexpected_type ue{error_type{4}};
         expected_type ex{std::move(ue)};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
       return {};
@@ -500,7 +500,7 @@ static void do_test(test_result & result)
         {
         expected_type const sr{in_place};
         expected_type ex{unexpect, error_type{4}};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         ex = sr;
         constexpr_test(ex.has_value());
@@ -508,7 +508,7 @@ static void do_test(test_result & result)
         {
         expected_type sr{in_place};
         expected_type ex{unexpect, error_type{4}};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         ex = std::move(sr);
         constexpr_test(ex.has_value());
@@ -518,7 +518,7 @@ static void do_test(test_result & result)
         expected_type ex;
         constexpr_test(ex.has_value());
         ex = ue;
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
@@ -526,15 +526,15 @@ static void do_test(test_result & result)
         expected_type ex;
         constexpr_test(ex.has_value());
         ex = std::move(ue);
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
         unexpected_type ue{error_type{4}};
         expected_type ex{unexpect, error_type{2}};
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         ex = std::move(ue);
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
         {
@@ -542,7 +542,7 @@ static void do_test(test_result & result)
         unexpected_type ue{error_type{4}};
         constexpr_test(ex.has_value());
         ex = ue;
-        constexpr_test(!ex.has_value());
+        constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
       return {};
@@ -620,12 +620,12 @@ static void do_test(test_result & result)
       {
       using expected_type = expected<int, int>;
       expected_type ex{unexpect, 4};
-      constexpr_test(!static_cast<bool>(ex));
+      constexpr_test(not static_cast<bool>(ex));
       }
       {
       using expected_type = expected<void, int>;
       expected_type ex{unexpect, 4};
-      constexpr_test(!static_cast<bool>(ex));
+      constexpr_test(not static_cast<bool>(ex));
       }
     return {};
     };
@@ -690,13 +690,13 @@ static void do_test(test_result & result)
       {
       using expected_type = expected<int, error_type>;
       expected_type ex{unexpect, error_type{4}};
-      constexpr_test(!ex.has_value());
+      constexpr_test(not ex.has_value());
       constexpr_test(ex.error() == error_type{4});
       }
       {
       using expected_type = expected<int, error_type>;
       expected_type const ex{unexpect, error_type{4}};
-      constexpr_test(!ex.has_value());
+      constexpr_test(not ex.has_value());
       constexpr_test(ex.error() == error_type{4});
       }
       {
@@ -710,13 +710,13 @@ static void do_test(test_result & result)
       {
       using expected_type = expected<void, error_type>;
       expected_type ex{unexpect, error_type{4}};
-      constexpr_test(!ex.has_value());
+      constexpr_test(not ex.has_value());
       constexpr_test(ex.error() == error_type{4});
       }
       {
       using expected_type = expected<void, error_type>;
       expected_type const ex{unexpect, error_type{4}};
-      constexpr_test(!ex.has_value());
+      constexpr_test(not ex.has_value());
       constexpr_test(ex.error() == error_type{4});
       }
       {
@@ -750,7 +750,7 @@ static void do_test(test_result & result)
       {
       using expected_type = expected<value_type, error_type>;
       expected_type ex{unexpect, error_type{4}};
-      constexpr_test(!ex.has_value());
+      constexpr_test(not ex.has_value());
       constexpr_test(ex.error() == error_type{4});
       ex.emplace(value_type{4});
       constexpr_test(ex.has_value());
@@ -776,7 +776,7 @@ static void do_test(test_result & result)
       {
       using expected_type = expected<void, error_type>;
       expected_type ex{unexpect, error_type{4}};
-      constexpr_test(!ex.has_value());
+      constexpr_test(not ex.has_value());
       constexpr_test(ex.error() == error_type{4});
       ex.emplace();
       constexpr_test(ex.has_value());
@@ -793,8 +793,9 @@ static void do_test(test_result & result)
       = []<typename value_type, typename error_type>(value_type const *, error_type const *) -> metatests::test_result
     {
       // exclude <non_trivial_ptr_except,non_trivial_ptr_except>
-      if constexpr(!std::same_as<value_type, non_trivial_ptr_except>
-                   || !std::same_as<error_type, non_trivial_ptr_except>)
+      if constexpr(
+        not std::same_as<value_type, non_trivial_ptr_except> or not std::same_as<error_type, non_trivial_ptr_except>
+      )
         {
         using expected_type = expected<value_type, error_type>;
           {
@@ -813,13 +814,13 @@ static void do_test(test_result & result)
           {
           expected_type ex1{unexpect, error_type{2}};
           expected_type ex2{unexpect, error_type{4}};
-          constexpr_test(!ex1.has_value());
-          constexpr_test(!ex2.has_value());
+          constexpr_test(not ex1.has_value());
+          constexpr_test(not ex2.has_value());
           constexpr_test(ex1.error() == error_type{2});
           constexpr_test(ex2.error() == error_type{4});
           ex1.swap(ex2);
-          constexpr_test(!ex1.has_value());
-          constexpr_test(!ex2.has_value());
+          constexpr_test(not ex1.has_value());
+          constexpr_test(not ex2.has_value());
           constexpr_test(ex1.error() == error_type{4});
           constexpr_test(ex2.error() == error_type{2});
           }
@@ -827,11 +828,11 @@ static void do_test(test_result & result)
           expected_type ex1{in_place, value_type{2}};
           expected_type ex2{unexpect, error_type{4}};
           constexpr_test(ex1.has_value());
-          constexpr_test(!ex2.has_value());
+          constexpr_test(not ex2.has_value());
           constexpr_test(ex1.value() == value_type{2});
           constexpr_test(ex2.error() == error_type{4});
           ex1.swap(ex2);
-          constexpr_test(!ex1.has_value());
+          constexpr_test(not ex1.has_value());
           constexpr_test(ex2.has_value());
           constexpr_test(ex1.error() == error_type{4});
           constexpr_test(ex2.value() == value_type{2});
@@ -840,11 +841,11 @@ static void do_test(test_result & result)
           expected_type ex2{in_place, value_type{2}};
           expected_type ex1{unexpect, error_type{4}};
           constexpr_test(ex2.has_value());
-          constexpr_test(!ex1.has_value());
+          constexpr_test(not ex1.has_value());
           constexpr_test(ex2.value() == value_type{2});
           constexpr_test(ex1.error() == error_type{4});
           ex2.swap(ex1);
-          constexpr_test(!ex2.has_value());
+          constexpr_test(not ex2.has_value());
           constexpr_test(ex1.has_value());
           constexpr_test(ex2.error() == error_type{4});
           constexpr_test(ex1.value() == value_type{2});
@@ -873,13 +874,13 @@ static void do_test(test_result & result)
         {
         expected_type ex1{unexpect, error_type{2}};
         expected_type ex2{unexpect, error_type{4}};
-        constexpr_test(!ex1.has_value());
-        constexpr_test(!ex2.has_value());
+        constexpr_test(not ex1.has_value());
+        constexpr_test(not ex2.has_value());
         constexpr_test(ex1.error() == error_type{2});
         constexpr_test(ex2.error() == error_type{4});
         ex1.swap(ex2);
-        constexpr_test(!ex1.has_value());
-        constexpr_test(!ex2.has_value());
+        constexpr_test(not ex1.has_value());
+        constexpr_test(not ex2.has_value());
         constexpr_test(ex1.error() == error_type{4});
         constexpr_test(ex2.error() == error_type{2});
         }
@@ -887,10 +888,10 @@ static void do_test(test_result & result)
         expected_type ex1{in_place};
         expected_type ex2{unexpect, error_type{4}};
         constexpr_test(ex1.has_value());
-        constexpr_test(!ex2.has_value());
+        constexpr_test(not ex2.has_value());
         constexpr_test(ex2.error() == error_type{4});
         ex1.swap(ex2);
-        constexpr_test(!ex1.has_value());
+        constexpr_test(not ex1.has_value());
         constexpr_test(ex2.has_value());
         constexpr_test(ex1.error() == error_type{4});
         }
@@ -898,10 +899,10 @@ static void do_test(test_result & result)
         expected_type ex2{in_place};
         expected_type ex1{unexpect, error_type{4}};
         constexpr_test(ex2.has_value());
-        constexpr_test(!ex1.has_value());
+        constexpr_test(not ex1.has_value());
         constexpr_test(ex1.error() == error_type{4});
         ex2.swap(ex1);
-        constexpr_test(!ex2.has_value());
+        constexpr_test(not ex2.has_value());
         constexpr_test(ex1.has_value());
         constexpr_test(ex2.error() == error_type{4});
         }
@@ -1166,13 +1167,13 @@ static void do_test(test_result & result)
         {
         expected_type const ex{unexpect, error_type{2}};
         auto res{ex.transform_error(f)};
-        constexpr_test(!res.has_value());
+        constexpr_test(not res.has_value());
         constexpr_test(std::same_as<decltype(res), expected_type>);
         constexpr_test(res == unexpected{error_type(3)});
         }
         {
         auto res{expected_type{unexpect, error_type{2}}.transform_error(f)};
-        constexpr_test(!res.has_value());
+        constexpr_test(not res.has_value());
         constexpr_test(std::same_as<decltype(res), expected_type>);
         constexpr_test(res == unexpected{error_type(3)});
         }
