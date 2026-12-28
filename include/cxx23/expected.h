@@ -138,8 +138,8 @@ namespace detail
       {
       };
 
-    T value;
     std::conditional_t<use_noexcept, empty_t, T *> release_address{};
+    T value;
 
     constexpr explicit revert_if_except_t(T && v) : value(std::move(v)) {}
 

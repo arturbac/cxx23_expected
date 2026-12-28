@@ -81,6 +81,8 @@ struct counted_moves_t
 
   constexpr counted_moves_t(counted_moves_t && other) noexcept : moves{other.moves} { ++*moves; }
 
+  counted_moves_t(counted_moves_t const &) = delete;
+  auto operator=(counted_moves_t const &) -> counted_moves_t & = delete;
   constexpr auto operator=(counted_moves_t &&) noexcept -> counted_moves_t & = default;
   constexpr ~counted_moves_t() = default;
   };
