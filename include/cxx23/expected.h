@@ -106,6 +106,21 @@ namespace concepts
     requires std::is_move_constructible_v<E>;
     requires std::is_nothrow_move_constructible_v<T> || std::is_void_v<T> || std::is_nothrow_move_constructible_v<E>;
   };
+
+  ///\brief the type declares relocation by copying the memory, the protocol of the containers of small_vectors
+  ///\details `consteval bool adl_decl_trivially_relocatable(T const *)` found by argument dependent lookup
+  template<typename T>
+  concept explicit_trivially_relocatable = requires(T const * value) {
+    { adl_decl_trivially_relocatable(value) } -> std::same_as<bool>;
+    requires adl_decl_trivially_relocatable(static_cast<T const *>(nullptr));
+  };
+
+  ///\brief relocation by copying the memory: trivial move and destruction or the declaration of the type; without the
+  /// builtin __is_trivially_relocatable of clang, so a type known only to it gives the slower path, never a wrong one
+  template<typename T>
+  concept trivially_relocatable = (std::is_trivially_move_constructible_v<T> && std::is_trivially_move_assignable_v<T>
+                                   && std::is_trivially_destructible_v<T>)
+                                  || explicit_trivially_relocatable<T>;
   }  // namespace concepts
 
 namespace detail
@@ -1461,6 +1476,12 @@ public:
 
   friend constexpr void swap(expected & lhs, expected & rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
   };
+
+///\brief expected relocates by copying the memory when its value and its error do; one declaration also covers
+/// expected<void, E>, a partial specialization of the same template
+template<typename T, typename E>
+consteval bool adl_decl_trivially_relocatable(expected<T, E> const *)
+  { return (std::is_void_v<T> || concepts::trivially_relocatable<T>) && concepts::trivially_relocatable<E>; }
 
 namespace detail
   {

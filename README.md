@@ -47,4 +47,12 @@ static_assert(cxx23::expected_api_version >= 4u, "cxx23_expected 1.0.0 or newer 
 The header gives a compile error when an older copy of this expected, from small_vectors or simple_enum, is included in the
 same translation unit.
 
+## Relocation
+
+`cxx23::expected<T, E>` declares `consteval bool adl_decl_trivially_relocatable(expected<T, E> const *)` in the namespace
+`cxx23`; the declaration also covers `expected<void, E>`. It is true when the value (or `void`) and the error relocate by
+copying the memory: their move and destruction are trivial, or the type declares the same function for itself. Containers
+that find this function by argument dependent lookup, like those of
+[small_vectors](https://github.com/arturbac/small_vectors), move an expected by copying the memory without another header.
+
 License: [Boost Software License 1.0](LICENSE).

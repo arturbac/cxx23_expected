@@ -39,6 +39,40 @@ static_assert(!concepts::not_expected<expected<void, int>>);
 static_assert(!concepts::not_expected<expected<int, int>>);
 static_assert(!concepts::not_expected<expected<non_trivial, int>>);
 
+namespace relocation_test
+  {
+// a move that is not trivial, declared relocatable by copying the memory like the types of small_vectors
+struct marked
+  {
+  int value;
+
+  constexpr marked(marked && other) noexcept : value{other.value} {}
+  };
+
+consteval bool adl_decl_trivially_relocatable(marked const *) { return true; }
+
+// the check of the containers of small_vectors (small_vectors::concepts::explicit_trivially_relocatable)
+template<typename T>
+concept small_vectors_marker = requires(T const * value) {
+  { adl_decl_trivially_relocatable(value) } -> std::same_as<bool>;
+  requires adl_decl_trivially_relocatable(static_cast<T const *>(nullptr));
+};
+
+static_assert(concepts::trivially_relocatable<marked>);
+static_assert(!concepts::trivially_relocatable<non_trivial>);
+
+static_assert(small_vectors_marker<expected<int, int>>);
+static_assert(small_vectors_marker<expected<void, int>>);
+static_assert(small_vectors_marker<expected<marked, int>>);
+static_assert(small_vectors_marker<expected<int, marked>>);
+static_assert(small_vectors_marker<expected<void, marked>>);
+static_assert(small_vectors_marker<expected<expected<marked, int>, test_error>>);
+static_assert(!small_vectors_marker<expected<non_trivial, int>>);
+static_assert(!small_vectors_marker<expected<int, non_trivial>>);
+static_assert(!small_vectors_marker<expected<void, non_trivial>>);
+static_assert(!small_vectors_marker<expected<marked, non_trivial>>);
+  }  // namespace relocation_test
+
 template<typename expected_return_type>
 struct implicit_test_t
   {
