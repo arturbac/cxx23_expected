@@ -1,0 +1,370 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 31,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "cfg-common",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "cfg-ninja",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "cfg-c++23",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "23"
+      }
+    },
+    {
+      "name": "cfg-c++26",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "26"
+      }
+    },
+    {
+      "name": "cfg-libc++",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS": "-stdlib=libc++"
+      }
+    },
+    {
+      "name": "clang-debug",
+      "generator": "Ninja",
+      "inherits": [
+        "cfg-ninja",
+        "cfg-c++26"
+      ],
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "clang-22-release",
+      "inherits": [
+        "cfg-common",
+        "cfg-ninja",
+        "cfg-c++23"
+      ],
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++-22"
+      }
+    },
+    {
+      "name": "clang-22-libc++release",
+      "inherits": [
+        "clang-22-release",
+        "cfg-libc++"
+      ]
+    },
+    {
+      "name": "clang-23-release",
+      "inherits": [
+        "cfg-common",
+        "cfg-ninja",
+        "cfg-c++23"
+      ],
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++-23"
+      }
+    },
+    {
+      "name": "clang-23-libc++release",
+      "inherits": [
+        "clang-23-release",
+        "cfg-libc++"
+      ]
+    },
+    {
+      "name": "clang-22-libc++release-asan",
+      "inherits": [
+        "clang-22-release",
+        "cfg-libc++"
+      ],
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS": "-stdlib=libc++ -ggdb -fvisibility=default -fno-omit-frame-pointer -fsanitize=address -fsanitize-address-use-after-scope -fsanitize=undefined",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address -fsanitize=undefined",
+        "ENABLE_FUZZ_TARGETS": "ON"
+      }
+    },
+    {
+      "name": "gcc-15-release",
+      "inherits": [
+        "cfg-common",
+        "cfg-ninja",
+        "cfg-c++23"
+      ],
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++-15",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    },
+    {
+      "name": "gcc-16-release",
+      "inherits": [
+        "cfg-common",
+        "cfg-ninja",
+        "cfg-c++23"
+      ],
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++-16",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    },
+    {
+      "name": "clangcl-release",
+      "inherits": "cfg-common",
+      "generator": "Visual Studio 17 2022",
+      "toolset": "ClangCL"
+    },
+    {
+      "name": "msvc-release",
+      "inherits": "cfg-common",
+      "generator": "Visual Studio 17 2022"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "clang-22-release",
+      "configurePreset": "clang-22-release"
+    },
+    {
+      "name": "clang-22-libc++release",
+      "configurePreset": "clang-22-libc++release"
+    },
+    {
+      "name": "clang-23-release",
+      "configurePreset": "clang-23-release"
+    },
+    {
+      "name": "clang-23-libc++release",
+      "configurePreset": "clang-23-libc++release"
+    },
+    {
+      "name": "clang-22-libc++release-asan",
+      "configurePreset": "clang-22-libc++release-asan"
+    },
+    {
+      "name": "gcc-15-release",
+      "configurePreset": "gcc-15-release"
+    },
+    {
+      "name": "gcc-16-release",
+      "configurePreset": "gcc-16-release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "clang-22-release",
+      "configurePreset": "clang-22-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "clang-22-libc++release",
+      "configurePreset": "clang-22-libc++release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "clang-23-release",
+      "configurePreset": "clang-23-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "clang-23-libc++release",
+      "configurePreset": "clang-23-libc++release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "clang-22-libc++release-asan",
+      "configurePreset": "clang-22-libc++release-asan",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "gcc-15-release",
+      "configurePreset": "gcc-15-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "gcc-16-release",
+      "configurePreset": "gcc-16-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "clang-22-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "clang-22-release"
+        },
+        {
+          "type": "build",
+          "name": "clang-22-release"
+        },
+        {
+          "type": "test",
+          "name": "clang-22-release"
+        }
+      ]
+    },
+    {
+      "name": "clang-22-libc++release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "clang-22-libc++release"
+        },
+        {
+          "type": "build",
+          "name": "clang-22-libc++release"
+        },
+        {
+          "type": "test",
+          "name": "clang-22-libc++release"
+        }
+      ]
+    },
+    {
+      "name": "clang-23-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "clang-23-release"
+        },
+        {
+          "type": "build",
+          "name": "clang-23-release"
+        },
+        {
+          "type": "test",
+          "name": "clang-23-release"
+        }
+      ]
+    },
+    {
+      "name": "clang-23-libc++release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "clang-23-libc++release"
+        },
+        {
+          "type": "build",
+          "name": "clang-23-libc++release"
+        },
+        {
+          "type": "test",
+          "name": "clang-23-libc++release"
+        }
+      ]
+    },
+    {
+      "name": "clang-22-libc++release-asan",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "clang-22-libc++release-asan"
+        },
+        {
+          "type": "build",
+          "name": "clang-22-libc++release-asan"
+        },
+        {
+          "type": "test",
+          "name": "clang-22-libc++release-asan"
+        }
+      ]
+    },
+    {
+      "name": "gcc-15-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "gcc-15-release"
+        },
+        {
+          "type": "build",
+          "name": "gcc-15-release"
+        },
+        {
+          "type": "test",
+          "name": "gcc-15-release"
+        }
+      ]
+    },
+    {
+      "name": "gcc-16-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "gcc-16-release"
+        },
+        {
+          "type": "build",
+          "name": "gcc-16-release"
+        },
+        {
+          "type": "test",
+          "name": "gcc-16-release"
+        }
+      ]
+    }
+  ]
+}

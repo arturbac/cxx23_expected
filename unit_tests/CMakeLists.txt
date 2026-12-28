@@ -1,0 +1,141 @@
+include(${PROJECT_SOURCE_DIR}/cmake/get_cpm.cmake)
+include(CheckCXXCompilerFlag)
+
+if(CMAKE_CXX_COMPILER_ID
+   STREQUAL
+   "Clang")
+  set(CXX23_EXPECTED_COMPILE_OPTIONS
+      -Weverything
+      -Werror
+      -Wno-c++98-compat
+      -Wno-c++98-compat-pedantic
+      -Wno-pre-c++14-compat
+      -Wno-pre-c++17-compat
+      -Wno-pre-c++20-compat-pedantic
+      -Wno-c++20-compat
+      -Wno-unused-parameter
+      -Wno-padded
+      -Wno-unused-command-line-argument)
+  check_cxx_compiler_flag(-Wunsafe-buffer-usage WUNSAFE_BUFFER_USAGE)
+  if(WUNSAFE_BUFFER_USAGE)
+    list(
+      APPEND
+      CXX23_EXPECTED_COMPILE_OPTIONS
+      -Wunsafe-buffer-usage)
+  endif()
+  check_cxx_compiler_flag(-Wswitch-default WNO_SWITCH_DEFAULT)
+  if(WNO_SWITCH_DEFAULT)
+    list(
+      APPEND
+      CXX23_EXPECTED_COMPILE_OPTIONS
+      -Wno-switch-default)
+  endif()
+endif()
+if(CMAKE_CXX_COMPILER_ID
+   STREQUAL
+   "GNU")
+  set(CXX23_EXPECTED_COMPILE_OPTIONS
+      -Wall
+      -Wextra
+      -Werror)
+endif()
+
+# ----------------------------------------------------------------
+# boost-ext/ut
+# ----------------------------------------------------------------
+cpmaddpackage(
+  ut
+  GITHUB_REPOSITORY
+  arturbac/ut-ext
+  GIT_TAG
+  master)
+# -Weverything is for the code of this library
+set_target_properties(ut PROPERTIES SYSTEM ON)
+
+add_custom_target(unit_tests)
+add_library(cxx23_expected_ut_core)
+target_sources(cxx23_expected_ut_core PRIVATE unit_test_core.cc)
+target_link_libraries(cxx23_expected_ut_core PUBLIC cxx23_expected::cxx23_expected Boost::ut)
+target_include_directories(cxx23_expected_ut_core PUBLIC ut_core)
+target_compile_options(cxx23_expected_ut_core PUBLIC ${CXX23_EXPECTED_COMPILE_OPTIONS})
+if(CMAKE_CXX_COMPILER_ID
+   STREQUAL
+   "Clang"
+   OR CMAKE_CXX_COMPILER_ID
+      STREQUAL
+      "AppleClang")
+  target_compile_options(
+    cxx23_expected_ut_core
+    PUBLIC -Wno-disabled-macro-expansion
+           -Wno-used-but-marked-unused
+           -Wno-global-constructors
+           -Wno-exit-time-destructors
+           -Wno-ctad-maybe-unsupported
+           -Wno-weak-vtables
+           # clang-cl takes an option of the clang driver only behind /clang:
+           $<IF:$<BOOL:${MSVC}>,/clang:-fconstexpr-backtrace-limit=0,-fconstexpr-backtrace-limit=0>
+           -Wno-misleading-indentation
+           # a copy that is not elided in a constexpr function of the tests
+           -Wno-nrvo)
+endif()
+if(CMAKE_CXX_COMPILER_ID
+   STREQUAL
+   "GNU")
+  target_compile_options(
+    cxx23_expected_ut_core
+    PUBLIC -Wno-misleading-indentation
+           -Wno-attributes
+           -Wno-unused-parameter
+           -Wno-unknown-pragmas)
+endif()
+
+function(add_unittest name)
+  add_executable(${name})
+  target_sources(${name} PRIVATE ${name}.cc)
+  target_link_libraries(${name} PRIVATE cxx23_expected_ut_core)
+  add_dependencies(unit_tests ${name})
+  add_test(NAME ${name}_test COMMAND ${name})
+endfunction()
+
+add_unittest(expected_ut)
+add_unittest(expected_conformance_ut)
+
+# An ignored result has to give a warning of the compiler with every C++ library.
+if(MSVC)
+  add_library(compile_fail_expected_ignored OBJECT EXCLUDE_FROM_ALL compile_fail/expected_ignored.cc)
+  target_include_directories(compile_fail_expected_ignored PRIVATE ${PROJECT_SOURCE_DIR}/include)
+  target_compile_features(compile_fail_expected_ignored PRIVATE cxx_std_23)
+  # The warnings of an ignored result are errors here, so the object never exists and every run compiles the case again.
+  target_compile_options(compile_fail_expected_ignored PRIVATE /WX)
+  add_test(
+    NAME expected_ignored
+    COMMAND
+      ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compile_fail_expected_ignored --config $<CONFIG>)
+  set_tests_properties(expected_ignored PROPERTIES PASS_REGULAR_EXPRESSION
+                                                    "expected_ignored\\.cc\\(9[,)][^\n]*nodiscard.*expected_ignored\\.cc\\(10[,)][^\n]*nodiscard")
+else()
+  separate_arguments(expected_compiler_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
+  add_test(
+    NAME expected_ignored
+    COMMAND
+      ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
+      -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expected_ignored.cc)
+  set_tests_properties(expected_ignored PROPERTIES PASS_REGULAR_EXPRESSION
+                                                    "expected_ignored\\.cc:9:[^\n]*nodiscard.*expected_ignored\\.cc:10:[^\n]*nodiscard")
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    add_test(
+      NAME expected_dangling
+      COMMAND
+        ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
+        -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expected_dangling.cc)
+    set_tests_properties(expected_dangling PROPERTIES PASS_REGULAR_EXPRESSION
+                                                      "expected_dangling\\.cc:8:[^\n]*temporary.*expected_dangling\\.cc:9:[^\n]*temporary")
+    # the tests above build with -Wno-weak-vtables, this one checks the pragma of expected.h without it
+    add_test(
+      NAME expected_weak_vtables
+      COMMAND
+        ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
+        -Werror=weak-vtables -I${PROJECT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/compile_pass/expected_weak_vtables.cc)
+  endif()
+endif()
