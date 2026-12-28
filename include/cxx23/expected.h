@@ -68,14 +68,22 @@ namespace detail
     = (std::is_nothrow_move_constructible_v<T> or std::is_void_v<T>) and std::is_nothrow_move_constructible_v<E>
       and (std::is_nothrow_swappable_v<T> or std::is_void_v<T>) and std::is_nothrow_swappable_v<E>;
 
+  // The address to build the value again at. Only revert_if_except_t<false, T> has it; the empty base of the other
+  // takes no space, so neither leaves a hole before its value.
   template<bool use_noexcept, typename T>
-  struct revert_if_except_t
+  struct revert_address_t
     {
-    struct empty_t
-      {
-      };
+    T * release_address{};
+    };
 
-    std::conditional_t<use_noexcept, empty_t, T *> release_address{};
+  template<typename T>
+  struct revert_address_t<true, T>
+    {
+    };
+
+  template<bool use_noexcept, typename T>
+  struct revert_if_except_t : revert_address_t<use_noexcept, T>
+    {
     T value;
 
     constexpr explicit revert_if_except_t(T && v) : value(std::move(v)) {}
@@ -84,7 +92,7 @@ namespace detail
     constexpr void destroy_source(T * source) noexcept
       {
       if constexpr(not use_noexcept)
-        release_address = std::launder(source);  // the address of the storage, it outlives the object
+        this->release_address = std::launder(source);  // the address of the storage, it outlives the object
       std::destroy_at(source);
       }
 
@@ -95,15 +103,15 @@ namespace detail
     constexpr T && release() noexcept [[clang::lifetimebound]]
       {
       if constexpr(not use_noexcept)
-        release_address = nullptr;
+        this->release_address = nullptr;
       return std::move(value);
       }
 
     constexpr ~revert_if_except_t()
       {
       if constexpr(not use_noexcept)
-        if(release_address != nullptr)
-          std::construct_at(release_address, std::move(value));
+        if(this->release_address != nullptr)
+          std::construct_at(this->release_address, std::move(value));
       }
     };
 

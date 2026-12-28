@@ -252,6 +252,10 @@ struct move_may_fail_t
 static_assert(concepts::trivially_relocatable<counted_moves_t>);
 static_assert(not concepts::trivially_relocatable<move_may_fail_t>);
 
+// the guard of a change of state that cannot throw keeps only the value, without a hole before it
+static_assert(sizeof(detail::revert_if_except_t<true, int>) == sizeof(int));
+static_assert(sizeof(detail::revert_if_except_t<true, counted_moves_t>) == sizeof(counted_moves_t));
+
 static void do_test(test_result & result)
   {
   "expected_relocation"_test = [&]
