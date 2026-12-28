@@ -19,8 +19,6 @@
 #include <type_traits>
 #include <memory>
 #include <new>
-#include <array>
-#include <cstddef>
 #include <cstring>
 #include <cassert>
 #include <functional>
@@ -184,16 +182,20 @@ namespace detail
   inline void relocate_by_memcpy(T * target, T * source) noexcept
     { std::memcpy(static_cast<void *>(target), static_cast<void const *>(source), sizeof(T)); }
 
-  ///\brief takes the bytes of an object out of its storage; puts them back unless the object goes elsewhere or ends
+  ///\brief takes an object out of its storage by its bytes; puts them back unless the object goes elsewhere or ends
   template<concepts::trivially_relocatable T>
   class relocation_guard_t
     {
-    alignas(T) std::array<std::byte, sizeof(T)> bytes_{};
     T * storage_;
+
+      // a member of a union: neither built nor destroyed by the guard, it gets the bytes of the object taken out
+      union {
+      T relocated_;
+      };
 
   public:
     explicit relocation_guard_t(T * object [[clang::lifetimebound]]) noexcept : storage_{object}
-      { std::memcpy(bytes_.data(), static_cast<void const *>(object), sizeof(T)); }
+      { std::memcpy(static_cast<void *>(std::addressof(relocated_)), static_cast<void const *>(object), sizeof(T)); }
 
     relocation_guard_t(relocation_guard_t const &) = delete;
     relocation_guard_t(relocation_guard_t &&) = delete;
@@ -204,20 +206,20 @@ namespace detail
     void relocate_to(T * target) noexcept
       {
       storage_ = nullptr;
-      std::memcpy(static_cast<void *>(target), bytes_.data(), sizeof(T));
+      std::memcpy(static_cast<void *>(target), static_cast<void const *>(std::addressof(relocated_)), sizeof(T));
       }
 
     /// The storage holds another object now; the object taken out ends here.
     void destroy_relocated() noexcept
       {
       storage_ = nullptr;
-      std::destroy_at(std::launder(static_cast<T *>(static_cast<void *>(bytes_.data()))));
+      std::destroy_at(std::addressof(relocated_));
       }
 
     ~relocation_guard_t()
       {
       if(storage_ != nullptr)
-        std::memcpy(static_cast<void *>(storage_), bytes_.data(), sizeof(T));
+        std::memcpy(static_cast<void *>(storage_), static_cast<void const *>(std::addressof(relocated_)), sizeof(T));
       }
     };
 #ifdef __clang__
