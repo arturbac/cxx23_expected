@@ -165,28 +165,37 @@ static_assert(not concepts::unexpected_error_constr<std::any, unexpected<std::an
 static_assert(not concepts::unexpected_error_constr<std::any, unexpected<std::any> const &>);
 static_assert(concepts::unexpected_error_constr<expected<int, int>, expected<int, int>>);
 static_assert(std::is_constructible_v<unexpected<expected<int, int>>, expected<int, int>>);
-// as std::expected: an E constructible from any expected (bool through its explicit operator bool) makes
+// as std::expected: an E constructible from any expected (bool through its explicit operator bool, std::any) makes
 // unexpected<E> constructible from expected<U, G>, so expected<T, E> does not convert from another expected
 static_assert(not std::is_constructible_v<expected<long, bool>, expected<int, bool> const &>);
+static_assert(not std::is_constructible_v<expected<long, std::any>, expected<int, std::any>>);
+// the same expected with std::any as the error copies and moves also with clang
+static_assert(std::is_copy_constructible_v<expected<int, std::any>>);
+static_assert(std::is_move_constructible_v<expected<int, std::any>>);
+static_assert(std::is_copy_constructible_v<expected<void, std::any>>);
 static_assert(std::is_constructible_v<expected<long, int>, expected<int, int> const &>);
 
 static_assert(concepts::expected_copy_conv_constr<long, int, int, int>);
 static_assert(not concepts::expected_copy_conv_constr<int, int, no_equal_t, int>);
 static_assert(not concepts::expected_copy_conv_constr<int, int, int, no_equal_t>);
 static_assert(not concepts::expected_copy_conv_constr<expected<long, int>, int, int, int>);
+static_assert(not concepts::expected_copy_conv_constr<int, int, int, int>);  // the same expected
 
 static_assert(concepts::expected_move_conv_constr<long, int, int, int>);
 static_assert(not concepts::expected_move_conv_constr<int, int, no_equal_t, int>);
 static_assert(not concepts::expected_move_conv_constr<int, int, int, no_equal_t>);
 static_assert(not concepts::expected_move_conv_constr<expected<long, int>, int, int, int>);
+static_assert(not concepts::expected_move_conv_constr<int, int, int, int>);  // the same expected
 
 static_assert(concepts::void_expected_copy_conv_constr<long, void, int>);
 static_assert(not concepts::void_expected_copy_conv_constr<long, int, int>);
 static_assert(not concepts::void_expected_copy_conv_constr<int, void, no_equal_t>);
+static_assert(not concepts::void_expected_copy_conv_constr<int, void, int>);  // the same expected
 
 static_assert(concepts::void_expected_move_conv_constr<long, void, int>);
 static_assert(not concepts::void_expected_move_conv_constr<long, int, int>);
 static_assert(not concepts::void_expected_move_conv_constr<int, void, no_equal_t>);
+static_assert(not concepts::void_expected_move_conv_constr<int, void, int>);  // the same expected
 
 static_assert(concepts::expected_value_constr<long, int, int>);
 static_assert(concepts::expected_value_constr<bool, int, int>);
@@ -557,6 +566,14 @@ static void do_test(test_result & result)
     unexpected<std::any> source{in_place, 2};  // NOLINT(misc-const-correctness)
     unexpected<std::any> const copy{source};
     ut::expect(std::any_cast<int>(&copy.error()) != nullptr) << "the copy holds the unexpected instead of its error";
+  };
+
+  // a copy of expected with std::any as the error: the converting constructor of the same type is not considered
+  "expected_copy_with_any_error"_test = []
+  {
+    expected<int, std::any> const source{unexpect, 2};
+    expected<int, std::any> const copy{source};
+    ut::expect(std::any_cast<int>(&copy.error()) != nullptr) << "the copy does not hold the error";
   };
 
   "unexpected_compare"_test = [&]
