@@ -87,6 +87,10 @@ namespace detail
     T value;
 
     constexpr explicit revert_if_except_t(T && v) : value(std::move(v)) {}
+    revert_if_except_t(revert_if_except_t const &) = delete;
+    revert_if_except_t(revert_if_except_t &&) = delete;
+    auto operator=(revert_if_except_t const &) -> revert_if_except_t & = delete;
+    auto operator=(revert_if_except_t &&) -> revert_if_except_t & = delete;
 
     /// Destroys the object the value was moved from; from now on the destructor builds it again at the same address.
     constexpr void destroy_source(T * source) noexcept
