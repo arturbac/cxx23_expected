@@ -258,7 +258,7 @@ static_assert(
     int living{};
     bool swapped{};
       {
-      expected<void, relocated_t> left;
+      expected<void, relocated_t> left{};
       expected<void, relocated_t> right{unexpect, living, 3};
       left.swap(right);
       swapped = not left.has_value() and left.error().value == 3 and right.has_value() and living == 1;
@@ -606,7 +606,7 @@ suite<"expected: change of state of types that declare relocation"> const reloca
     {
       int living{};
         {
-        expected<void, relocated_t> left;
+        expected<void, relocated_t> left{};
         expected<void, relocated_t> right{unexpect, living, 3};
         left.swap(right);
         expect(fatal(not left.has_value() and right.has_value())) << "states not swapped";
@@ -621,7 +621,7 @@ suite<"expected: change of state of types that declare relocation"> const reloca
       int living{};
         {
         expected<move_fails_t, relocated_t> target{unexpect, living, 4};
-        expected<move_fails_t, relocated_t> source;
+        expected<move_fails_t, relocated_t> source{};
         target = std::move(source);
         expect(fatal(target.has_value())) << "no value";
         expect(living == 0_i) << "the error was not destroyed" << living;
@@ -634,7 +634,7 @@ suite<"expected: change of state of types that declare relocation"> const reloca
       int living{};
         {
         expected<move_fails_t, relocated_t> target{unexpect, living, 4};
-        expected<move_fails_t, relocated_t> source;
+        expected<move_fails_t, relocated_t> source{};
         source->fails = true;
         expect(throws<std::bad_alloc>([&target, &source] { target = std::move(source); })) << "no exception";
         expect(fatal(not target.has_value())) << "the error is lost";

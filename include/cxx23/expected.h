@@ -63,13 +63,15 @@ using std::in_place_t;
 
 namespace detail
   {
+  // T and E without a concept: T may be void, and the classes of expected check both with static_assert.
   template<typename T, typename E>
   inline constexpr bool swap_no_throw
     = (std::is_nothrow_move_constructible_v<T> or std::is_void_v<T>) and std::is_nothrow_move_constructible_v<E>
       and (std::is_nothrow_swappable_v<T> or std::is_void_v<T>) and std::is_nothrow_swappable_v<E>;
 
   // The address to build the value again at. Only revert_if_except_t<false, T> has it; the empty base of the other
-  // takes no space, so neither leaves a hole before its value.
+  // takes no space. A T aligned above a pointer leaves a hole after the address in revert_if_except_t<false, T>.
+  // T without a concept: any value or error of expected, also const; revert_if_except_t states what it needs.
   template<bool use_noexcept, typename T>
   struct revert_address_t
     {
@@ -120,6 +122,7 @@ namespace detail
       }
     };
 
+// the pragma is known only to clang; gcc warns about an unknown pragma (-Wunknown-pragmas)
 #ifdef __clang__
 #pragma clang unsafe_buffer_usage begin
 #endif
@@ -129,7 +132,7 @@ namespace detail
 
   ///\brief moves an object to another address by copying its memory; the source ends without its destructor
   template<concepts::trivially_relocatable T>
-  inline void relocate_by_memcpy(T * target, T * source) noexcept
+  void relocate_by_memcpy(T * target, T * source) noexcept
     { std::memcpy(static_cast<void *>(target), static_cast<void const *>(source), sizeof(T)); }
 
   ///\brief takes an object out of its storage by its bytes; puts them back unless the object goes elsewhere or ends
@@ -570,7 +573,8 @@ private:
     else
       {
       static_assert(std::is_nothrow_move_constructible_v<EU>);
-      if constexpr(concepts::trivially_relocatable<EU>)
+      // the bytes of a const object are not copied: the guard writes to its storage, so a const value is moved
+      if constexpr(not std::is_const_v<EU> and concepts::trivially_relocatable<EU>)
         {
         if not consteval
           {
@@ -1445,9 +1449,16 @@ public:
 
 ///\brief expected relocates by copying the memory when its value and its error do; one declaration also covers
 /// expected<void, E>, a partial specialization of the same template
-template<typename T, typename E>
-consteval auto adl_decl_trivially_relocatable(expected<T, E> const *) -> bool
-  { return (std::is_void_v<T> or concepts::trivially_relocatable<T>) and concepts::trivially_relocatable<E>; }
+///\details The parameter is deduced as the exact type: a class derived from expected is not covered, because its own
+/// members may not allow relocation by copying the memory.
+template<concepts::is_expected expected_type>
+consteval auto adl_decl_trivially_relocatable(expected_type const *) -> bool
+  {
+  using value_type = expected_type::value_type;
+  using error_type = expected_type::error_type;
+  return (std::is_void_v<value_type> or concepts::trivially_relocatable<value_type>)
+         and concepts::trivially_relocatable<error_type>;
+  }
 
 namespace detail
   {

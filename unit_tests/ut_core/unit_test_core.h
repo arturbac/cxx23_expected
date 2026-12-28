@@ -6,6 +6,7 @@
 #include <utility>
 #include <cassert>
 #include <source_location>
+#include <string_view>
 #include <iostream>
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -78,6 +79,26 @@ constexpr test_result
     //         0 );
     return test_result{expression};
     }
+  }
+
+///\brief the same check; at runtime a failure prints the message, in constant evaluation it stops the compilation
+template<compatibile_test_result test_result_type>
+constexpr test_result constexpr_test(
+  test_result_type expression,
+  std::string_view const message,
+  source_location const location = source_location::current()
+)
+  {
+  if consteval
+    {
+    if(not expression)
+      throw;
+    }
+  else
+    {
+    boost::ut::expect(static_cast<bool>(expression), location) << message;
+    }
+  return test_result{expression};
   }
 
 template<typename except, typename test_type>

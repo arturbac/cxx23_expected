@@ -5,12 +5,11 @@
 #pragma once
 
 // Declarations for the concepts of cxx23::concepts, without the classes; the classes are in <cxx23/expected.h>.
-#if defined(SMALL_VECTORS_EXPECTED) and (not defined(SMALL_VECTORS_EXPECTED_API) or SMALL_VECTORS_EXPECTED_API != 4)
-#error "mixing different expected implementations in single TU"
-#endif
 
 namespace cxx23
   {
+// The parameters without concepts: the declarations repeat the definitions in <cxx23/expected.h>, which check them, and
+// the traits below take any type by design.
 template<typename T, typename E>
 class expected;
 template<typename E>

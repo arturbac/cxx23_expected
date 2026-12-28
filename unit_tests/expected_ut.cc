@@ -1,6 +1,7 @@
 #include <cxx23/expected.h>
 #include <unit_test_core.h>
 #include <any>
+#include <string>
 
 // the version of the interface that libraries check with static_assert
 static_assert(cxx23::expected_api_version == 4u);
@@ -43,51 +44,51 @@ static_assert(not concepts::not_expected<expected<non_trivial, int>>);
 // every concept of the library with types inside its domain and outside it
 namespace concepts_test
   {
-struct no_equal
+struct no_equal_t
   {
   };
 
-struct not_movable
+struct not_movable_t
   {
-  not_movable(not_movable const &) = delete;
-  not_movable(not_movable &&) = delete;
-  auto operator=(not_movable const &) -> not_movable & = delete;
-  auto operator=(not_movable &&) -> not_movable & = delete;
-  ~not_movable() = default;
+  not_movable_t(not_movable_t const &) = delete;
+  not_movable_t(not_movable_t &&) = delete;
+  auto operator=(not_movable_t const &) -> not_movable_t & = delete;
+  auto operator=(not_movable_t &&) -> not_movable_t & = delete;
+  ~not_movable_t() = default;
   };
 
-struct throwing_move
+struct throwing_move_t
   {
-  throwing_move(throwing_move const &) = delete;
-  throwing_move(throwing_move &&) noexcept(false);
-  auto operator=(throwing_move const &) -> throwing_move & = delete;
-  auto operator=(throwing_move &&) noexcept(false) -> throwing_move &;
-  ~throwing_move() = default;
+  throwing_move_t(throwing_move_t const &) = delete;
+  throwing_move_t(throwing_move_t &&) noexcept(false);
+  auto operator=(throwing_move_t const &) -> throwing_move_t & = delete;
+  auto operator=(throwing_move_t &&) noexcept(false) -> throwing_move_t &;
+  ~throwing_move_t() = default;
   };
 
 // a move that is not trivial, with a declaration of relocation
-struct declared
+struct declared_t
   {
-  declared(declared const &) = delete;
-  declared(declared &&) noexcept;
-  auto operator=(declared const &) -> declared & = delete;
-  auto operator=(declared &&) -> declared & = delete;
-  ~declared() = default;
+  declared_t(declared_t const &) = delete;
+  declared_t(declared_t &&) noexcept;
+  auto operator=(declared_t const &) -> declared_t & = delete;
+  auto operator=(declared_t &&) -> declared_t & = delete;
+  ~declared_t() = default;
   };
 
-consteval auto adl_decl_trivially_relocatable(declared const *) -> bool { return true; }
+consteval auto adl_decl_trivially_relocatable(declared_t const *) -> bool { return true; }
 
 // a move that is not trivial, with a declaration that says no
-struct declared_false
+struct declared_false_t
   {
-  declared_false(declared_false const &) = delete;
-  declared_false(declared_false &&) noexcept;
-  auto operator=(declared_false const &) -> declared_false & = delete;
-  auto operator=(declared_false &&) -> declared_false & = delete;
-  ~declared_false() = default;
+  declared_false_t(declared_false_t const &) = delete;
+  declared_false_t(declared_false_t &&) noexcept;
+  auto operator=(declared_false_t const &) -> declared_false_t & = delete;
+  auto operator=(declared_false_t &&) -> declared_false_t & = delete;
+  ~declared_false_t() = default;
   };
 
-consteval auto adl_decl_trivially_relocatable(declared_false const *) -> bool { return false; }
+consteval auto adl_decl_trivially_relocatable(declared_false_t const *) -> bool { return false; }
 
 static_assert(concepts::not_same_as<int, long>);
 static_assert(not concepts::not_same_as<int, int>);
@@ -123,26 +124,26 @@ static_assert(not concepts::expected_constraint<std::in_place_t>);
 static_assert(not concepts::expected_constraint<unexpect_t>);
 
 static_assert(concepts::equal_as_bool<int, long>);
-static_assert(not concepts::equal_as_bool<int, no_equal>);
+static_assert(not concepts::equal_as_bool<int, no_equal_t>);
 
 static_assert(concepts::swap_constraints<int, int>);
 static_assert(concepts::swap_constraints<void, int>);
-static_assert(concepts::swap_constraints<throwing_move, int>);
-static_assert(concepts::swap_constraints<int, throwing_move>);
-static_assert(not concepts::swap_constraints<throwing_move, throwing_move>);
-static_assert(not concepts::swap_constraints<not_movable, int>);
-static_assert(not concepts::swap_constraints<int, not_movable>);
-static_assert(not concepts::swap_constraints<void, not_movable>);
+static_assert(concepts::swap_constraints<throwing_move_t, int>);
+static_assert(concepts::swap_constraints<int, throwing_move_t>);
+static_assert(not concepts::swap_constraints<throwing_move_t, throwing_move_t>);
+static_assert(not concepts::swap_constraints<not_movable_t, int>);
+static_assert(not concepts::swap_constraints<int, not_movable_t>);
+static_assert(not concepts::swap_constraints<void, not_movable_t>);
 
-static_assert(concepts::explicit_trivially_relocatable<declared>);
+static_assert(concepts::explicit_trivially_relocatable<declared_t>);
 static_assert(concepts::explicit_trivially_relocatable<expected<int, int>>);
 static_assert(not concepts::explicit_trivially_relocatable<int>);
-static_assert(not concepts::explicit_trivially_relocatable<declared_false>);
+static_assert(not concepts::explicit_trivially_relocatable<declared_false_t>);
 static_assert(not concepts::explicit_trivially_relocatable<non_trivial>);
 
 static_assert(concepts::trivially_relocatable<int>);
-static_assert(concepts::trivially_relocatable<declared>);
-static_assert(not concepts::trivially_relocatable<declared_false>);
+static_assert(concepts::trivially_relocatable<declared_t>);
+static_assert(not concepts::trivially_relocatable<declared_false_t>);
 static_assert(not concepts::trivially_relocatable<non_trivial>);
 
 // the constructors evaluate the concepts of conversion with a complete expected<U, G>; the tests do the same
@@ -156,7 +157,7 @@ static_assert(not concepts::expected_conv_constr<expected<long, int>, int, int, 
 static_assert(concepts::unexpected_error_constr<int, long>);
 static_assert(concepts::unexpected_error_constr<int, int const &>);
 static_assert(not concepts::unexpected_error_constr<int, std::in_place_t>);
-static_assert(not concepts::unexpected_error_constr<int, no_equal>);
+static_assert(not concepts::unexpected_error_constr<int, no_equal_t>);
 // unexpected<E> itself takes the copy and move constructors, also an E that takes any type; an expected is an error
 // like any other
 static_assert(not concepts::unexpected_error_constr<int, unexpected<int> &>);
@@ -166,22 +167,22 @@ static_assert(concepts::unexpected_error_constr<expected<int, int>, expected<int
 static_assert(std::is_constructible_v<unexpected<expected<int, int>>, expected<int, int>>);
 
 static_assert(concepts::expected_copy_conv_constr<long, int, int, int>);
-static_assert(not concepts::expected_copy_conv_constr<int, int, no_equal, int>);
-static_assert(not concepts::expected_copy_conv_constr<int, int, int, no_equal>);
+static_assert(not concepts::expected_copy_conv_constr<int, int, no_equal_t, int>);
+static_assert(not concepts::expected_copy_conv_constr<int, int, int, no_equal_t>);
 static_assert(not concepts::expected_copy_conv_constr<expected<long, int>, int, int, int>);
 
 static_assert(concepts::expected_move_conv_constr<long, int, int, int>);
-static_assert(not concepts::expected_move_conv_constr<int, int, no_equal, int>);
-static_assert(not concepts::expected_move_conv_constr<int, int, int, no_equal>);
+static_assert(not concepts::expected_move_conv_constr<int, int, no_equal_t, int>);
+static_assert(not concepts::expected_move_conv_constr<int, int, int, no_equal_t>);
 static_assert(not concepts::expected_move_conv_constr<expected<long, int>, int, int, int>);
 
 static_assert(concepts::void_expected_copy_conv_constr<long, void, int>);
 static_assert(not concepts::void_expected_copy_conv_constr<long, int, int>);
-static_assert(not concepts::void_expected_copy_conv_constr<int, void, no_equal>);
+static_assert(not concepts::void_expected_copy_conv_constr<int, void, no_equal_t>);
 
 static_assert(concepts::void_expected_move_conv_constr<long, void, int>);
 static_assert(not concepts::void_expected_move_conv_constr<long, int, int>);
-static_assert(not concepts::void_expected_move_conv_constr<int, void, no_equal>);
+static_assert(not concepts::void_expected_move_conv_constr<int, void, no_equal_t>);
 
 static_assert(concepts::expected_value_constr<long, int, int>);
 static_assert(concepts::expected_value_constr<bool, int, int>);
@@ -189,33 +190,33 @@ static_assert(not concepts::expected_value_constr<int, int, std::in_place_t>);
 static_assert(not concepts::expected_value_constr<int, int, expected<int, int>>);
 static_assert(not concepts::expected_value_constr<int, int, unexpected<int>>);
 static_assert(not concepts::expected_value_constr<bool, int, expected<int, int>>);
-static_assert(not concepts::expected_value_constr<int, int, no_equal>);
+static_assert(not concepts::expected_value_constr<int, int, no_equal_t>);
 
 static_assert(concepts::expected_equal_as_bool<int, int, long, long>);
 static_assert(not concepts::expected_equal_as_bool<int, int, void, int>);
-static_assert(not concepts::expected_equal_as_bool<int, int, no_equal, int>);
-static_assert(not concepts::expected_equal_as_bool<int, int, int, no_equal>);
+static_assert(not concepts::expected_equal_as_bool<int, int, no_equal_t, int>);
+static_assert(not concepts::expected_equal_as_bool<int, int, int, no_equal_t>);
 
 static_assert(concepts::value_equal_as_bool<int, long>);
 static_assert(not concepts::value_equal_as_bool<int, expected<int, int>>);
-static_assert(not concepts::value_equal_as_bool<int, no_equal>);
+static_assert(not concepts::value_equal_as_bool<int, no_equal_t>);
 
 static_assert(concepts::void_expected_equal_as_bool<int, void, long>);
 static_assert(not concepts::void_expected_equal_as_bool<int, int, int>);
-static_assert(not concepts::void_expected_equal_as_bool<int, void, no_equal>);
+static_assert(not concepts::void_expected_equal_as_bool<int, void, no_equal_t>);
   }  // namespace concepts_test
 
 namespace relocation_test
   {
 // a move that is not trivial, declared relocatable by copying the memory like the types of small_vectors
-struct marked
+struct marked_t
   {
   int value;
 
-  constexpr marked(marked && other) noexcept : value{other.value} {}
+  constexpr marked_t(marked_t && other) noexcept : value{other.value} {}
   };
 
-consteval auto adl_decl_trivially_relocatable(marked const *) -> bool { return true; }
+consteval auto adl_decl_trivially_relocatable(marked_t const *) -> bool { return true; }
 
 // the check of the containers of small_vectors (small_vectors::concepts::explicit_trivially_relocatable)
 template<typename T>
@@ -224,19 +225,28 @@ concept small_vectors_marker = requires(T const * value) {
   requires adl_decl_trivially_relocatable(static_cast<T const *>(nullptr));
 };
 
-static_assert(concepts::trivially_relocatable<marked>);
+static_assert(concepts::trivially_relocatable<marked_t>);
 static_assert(not concepts::trivially_relocatable<non_trivial>);
 
 static_assert(small_vectors_marker<expected<int, int>>);
 static_assert(small_vectors_marker<expected<void, int>>);
-static_assert(small_vectors_marker<expected<marked, int>>);
-static_assert(small_vectors_marker<expected<int, marked>>);
-static_assert(small_vectors_marker<expected<void, marked>>);
-static_assert(small_vectors_marker<expected<expected<marked, int>, test_error>>);
+static_assert(small_vectors_marker<expected<marked_t, int>>);
+static_assert(small_vectors_marker<expected<int, marked_t>>);
+static_assert(small_vectors_marker<expected<void, marked_t>>);
+static_assert(small_vectors_marker<expected<expected<marked_t, int>, test_error>>);
 static_assert(not small_vectors_marker<expected<non_trivial, int>>);
 static_assert(not small_vectors_marker<expected<int, non_trivial>>);
 static_assert(not small_vectors_marker<expected<void, non_trivial>>);
-static_assert(not small_vectors_marker<expected<marked, non_trivial>>);
+static_assert(not small_vectors_marker<expected<marked_t, non_trivial>>);
+
+// a class derived from expected may have members that do not allow relocation by copying the memory
+struct derived_from_expected_t : expected<int, int>
+  {
+  std::string name;
+  };
+
+static_assert(not small_vectors_marker<derived_from_expected_t>);
+static_assert(not concepts::trivially_relocatable<derived_from_expected_t>);
 
 // declared relocatable; counts the moves, which relocation by copying the memory does not call
 struct counted_moves_t
@@ -277,36 +287,42 @@ static void do_test(test_result & result)
   {
   "expected_relocation"_test = [&]
   {
-    auto fn_tmpl = []() -> metatests::test_result
-    {
-      int moves{};
-        {
-        expected<counted_moves_t, counted_moves_t> left{in_place, moves};
-        expected<counted_moves_t, counted_moves_t> right{unexpect, moves};
-        left.swap(right);
-        constexpr_test(not left.has_value() and right.has_value());
-        }
-        {
-        expected<void, counted_moves_t> left;
-        expected<void, counted_moves_t> right{unexpect, moves};
-        left.swap(right);
-        constexpr_test(not left.has_value() and right.has_value());
-        }
-        {
-        expected<move_may_fail_t, counted_moves_t> target{unexpect, moves};
-        target = expected<move_may_fail_t, counted_moves_t>{};
-        constexpr_test(target.has_value());
-        }
-      // constant evaluation moves, at runtime the memory is copied
-      if consteval
-        {
-        constexpr_test(moves != 0);
-        }
-      else
-        {
-        constexpr_test(moves == 0);
-        }
-      return {};
+    auto fn_tmpl{
+      []() -> metatests::test_result
+      {
+        int moves{};
+          {
+          expected<counted_moves_t, counted_moves_t> left{in_place, moves};
+          expected<counted_moves_t, counted_moves_t> right{unexpect, moves};
+          left.swap(right);
+          constexpr_test(
+            not left.has_value() and right.has_value(), "swap of a value and an error did not exchange the states"
+          );
+          }
+          {
+          expected<void, counted_moves_t> left{};
+          expected<void, counted_moves_t> right{unexpect, moves};
+          left.swap(right);
+          constexpr_test(
+            not left.has_value() and right.has_value(), "swap of void and an error did not exchange the states"
+          );
+          }
+          {
+          expected<move_may_fail_t, counted_moves_t> target{unexpect, moves};
+          target = expected<move_may_fail_t, counted_moves_t>{};
+          constexpr_test(target.has_value(), "assignment of a value did not replace the error");
+          }
+        // constant evaluation moves, at runtime the memory is copied
+        if consteval
+          {
+          constexpr_test(moves != 0, "constant evaluation did not move");
+          }
+        else
+          {
+          constexpr_test(moves == 0, "relocation by copying the memory called a move");
+          }
+        return {};
+      }
     };
     result |= run_consteval_test(fn_tmpl);
     result |= run_constexpr_test(fn_tmpl);
