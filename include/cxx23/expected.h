@@ -289,7 +289,8 @@ private:
     = std::is_trivially_move_constructible_v<value_type> and std::is_trivially_move_constructible_v<error_type>;
 
     // T may be const (C++23); the member is not, like in libstdc++, so std::construct_at and the relocation take its
-    // address; the access returns T, so the value stays const for the user
+    // address; the access returns T, so the value stays const for the user. A move takes the value as T &&, so a const
+    // value is copied as the standard says (std::move(*rhs)), not moved like in libstdc++ 16
     union {
     std::remove_cv_t<T> value_;
     E error_;
@@ -330,7 +331,7 @@ public:
       : has_value_(rh.has_value_)
     {
     if(has_value_) [[likely]]
-      std::construct_at(std::addressof(value_), std::move(rh.value_));
+      std::construct_at(std::addressof(value_), static_cast<value_type &&>(rh.value_));
     else
       std::construct_at(std::addressof(error_), std::move(rh.error_));
     }
@@ -736,7 +737,7 @@ public:
   ) -> value_type
     requires value_move_constructible and std::is_convertible_v<U, value_type>
     {
-    return has_value_ ? std::move(value_) : static_cast<value_type>(std::forward<U>(default_value));
+    return has_value_ ? static_cast<value_type &&>(value_) : static_cast<value_type>(std::forward<U>(default_value));
     }
 
   template<typename F>

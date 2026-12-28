@@ -396,8 +396,60 @@ static_assert(not std::is_copy_assignable_v<expected<copied_t const, int>>);
 static_assert(std::is_same_v<decltype(*std::declval<expected<copied_t const, int> &>()), copied_t const &>);
 static_assert(std::is_same_v<decltype(std::declval<expected<copied_t const, int> &>().value()), copied_t const &>);
 
+// counts its copies and moves; a move marks the source
+struct counted_t
+  {
+  int copies{};
+  int moves{};
+  bool moved_from{};
+
+  constexpr counted_t() noexcept = default;
+
+  constexpr counted_t(counted_t const & other) noexcept : copies{other.copies + 1}, moves{other.moves} {}
+
+  constexpr counted_t(counted_t && other) noexcept : copies{other.copies}, moves{other.moves + 1}
+    {
+    other.moved_from = true;
+    }
+
+  auto operator=(counted_t const &) -> counted_t & = delete;
+  auto operator=(counted_t &&) -> counted_t & = delete;
+  constexpr ~counted_t() = default;
+  };
+
 static void do_test(test_result & result)
   {
+  "expected_const_value_copied_by_move"_test = [&]
+  {
+    auto const fn_tmpl{
+      []() -> metatests::test_result
+      {
+        {
+        expected<counted_t const, int> source{in_place};
+        expected<counted_t const, int> const moved{std::move(source)};
+        constexpr_test(moved->copies == 1 and moved->moves == 0, "the move constructor did not copy a const value");
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move) the const source must stay intact
+        constexpr_test(not source->moved_from, "the move constructor changed a const value");
+        }
+        {
+        expected<counted_t const, int> source{in_place};
+        counted_t const result_value{std::move(source).value_or(counted_t{})};
+        constexpr_test(result_value.copies == 1 and result_value.moves == 0, "value_or && did not copy a const value");
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move) the const source must stay intact
+        constexpr_test(not source->moved_from, "value_or && changed a const value");
+        }
+        {
+        expected<counted_t, int> source{in_place};
+        expected<counted_t, int> const moved{std::move(source)};
+        constexpr_test(moved->copies == 0 and moved->moves == 1, "the move constructor did not move a value");
+        }
+      return test_result{test_result::succeed};
+      }
+    };
+    result |= run_consteval_test(fn_tmpl);
+    result |= run_constexpr_test(fn_tmpl);
+  };
+
   "expected_const_value"_test = [&]
   {
     auto const fn_tmpl{
