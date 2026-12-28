@@ -229,23 +229,6 @@ namespace detail
   template<concepts::is_expected EX>
   inline constexpr void swap_dispatch(EX & l, EX & r);
 
-  template<typename E, typename T>
-  struct expected_storage_t
-    {
-      union {
-      T value;
-      E error;
-      };
-    };
-
-  template<typename E>
-  struct expected_storage_t<E, void>
-    {
-      union {
-      E error;
-      };
-    };
-
   struct swap_expected_t;
 
   }  // namespace detail
@@ -468,8 +451,8 @@ private:
     else
       {
       static_assert(std::is_nothrow_move_constructible_v<EU>);
-      // the bytes of a const object are not copied: the guard writes to its storage, so a const value is moved
-      if constexpr(not std::is_const_v<EU> and concepts::trivially_relocatable<EU>)
+      // EU is never const: the value is kept without const (std::remove_cv_t<T>), so a const value is relocated too
+      if constexpr(concepts::trivially_relocatable<EU>)
         {
         if not consteval
           {

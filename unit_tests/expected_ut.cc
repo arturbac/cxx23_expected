@@ -281,6 +281,23 @@ struct move_may_fail_t
   constexpr ~move_may_fail_t() = default;
   };
 
+// declared relocatable, a copy that cannot throw; counts the copies, which relocation by copying the memory does not
+// call; a const value of it is moved out of the way by its copy
+struct counted_copies_t
+  {
+  int * copies;
+
+  constexpr explicit counted_copies_t(int & counter [[clang::lifetimebound]]) noexcept : copies{&counter} {}
+
+  constexpr counted_copies_t(counted_copies_t const & other) noexcept : copies{other.copies} { ++*copies; }
+
+  auto operator=(counted_copies_t const &) -> counted_copies_t & = delete;
+  constexpr ~counted_copies_t() = default;
+  };
+
+consteval auto adl_decl_trivially_relocatable(counted_copies_t const *) -> bool { return true; }
+
+static_assert(concepts::trivially_relocatable<counted_copies_t>);
 static_assert(concepts::trivially_relocatable<counted_moves_t>);
 static_assert(not concepts::trivially_relocatable<move_may_fail_t>);
 
@@ -296,6 +313,7 @@ static void do_test(test_result & result)
       []() -> metatests::test_result
       {
         int moves{};
+        int copies{};
           {
           expected<counted_moves_t, counted_moves_t> left{in_place, moves};
           expected<counted_moves_t, counted_moves_t> right{unexpect, moves};
@@ -317,14 +335,21 @@ static void do_test(test_result & result)
           target = expected<move_may_fail_t, counted_moves_t>{};
           constexpr_test(target.has_value(), "assignment of a value did not replace the error");
           }
+          {
+          expected<counted_copies_t const, move_may_fail_t> target{in_place, copies};
+          target = unexpected<move_may_fail_t>{in_place};
+          constexpr_test(not target.has_value(), "assignment of an error did not replace a const value");
+          }
         // constant evaluation moves, at runtime the memory is copied
         if consteval
           {
           constexpr_test(moves != 0, "constant evaluation did not move");
+          constexpr_test(copies != 0, "constant evaluation did not copy the const value");
           }
         else
           {
           constexpr_test(moves == 0, "relocation by copying the memory called a move");
+          constexpr_test(copies == 0, "relocation of a const value by copying the memory called a copy");
           }
         return test_result{test_result::succeed};
       }
