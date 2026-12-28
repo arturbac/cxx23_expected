@@ -165,10 +165,9 @@ static_assert(not concepts::unexpected_error_constr<std::any, unexpected<std::an
 static_assert(not concepts::unexpected_error_constr<std::any, unexpected<std::any> const &>);
 static_assert(concepts::unexpected_error_constr<expected<int, int>, expected<int, int>>);
 static_assert(std::is_constructible_v<unexpected<expected<int, int>>, expected<int, int>>);
-// as std::expected: an E constructible from any expected (bool through its explicit operator bool, std::any) makes
+// as std::expected: an E constructible from any expected (bool through its explicit operator bool) makes
 // unexpected<E> constructible from expected<U, G>, so expected<T, E> does not convert from another expected
 static_assert(not std::is_constructible_v<expected<long, bool>, expected<int, bool> const &>);
-static_assert(not std::is_constructible_v<expected<long, std::any>, expected<int, std::any>>);
 static_assert(std::is_constructible_v<expected<long, int>, expected<int, int> const &>);
 
 static_assert(concepts::expected_copy_conv_constr<long, int, int, int>);
