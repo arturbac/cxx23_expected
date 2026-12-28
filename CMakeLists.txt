@@ -49,6 +49,34 @@ add_library(
 target_compile_features(cxx23_expected INTERFACE cxx_std_23)
 # gcc warns about every attribute of clang in the header
 target_compile_options(cxx23_expected INTERFACE $<$<CXX_COMPILER_ID:GNU>:-Wno-attributes=clang::>)
+# relative to include/; the tests compile every header alone
+set(CXX23_EXPECTED_HEADERS
+    cxx23/expected.h
+    cxx23/expected_fwd.h
+    cxx23/concepts/equal_as_bool.h
+    cxx23/concepts/expected_constraint.h
+    cxx23/concepts/expected_conv_constr.h
+    cxx23/concepts/expected_copy_conv_constr.h
+    cxx23/concepts/expected_equal_as_bool.h
+    cxx23/concepts/expected_move_conv_constr.h
+    cxx23/concepts/expected_value_constr.h
+    cxx23/concepts/explicit_trivially_relocatable.h
+    cxx23/concepts/is_expected.h
+    cxx23/concepts/is_unexpected.h
+    cxx23/concepts/not_expected.h
+    cxx23/concepts/not_same_as.h
+    cxx23/concepts/swap_constraints.h
+    cxx23/concepts/trivially_relocatable.h
+    cxx23/concepts/unexpected_constraint.h
+    cxx23/concepts/unexpected_error_constr.h
+    cxx23/concepts/value_equal_as_bool.h
+    cxx23/concepts/void_expected_copy_conv_constr.h
+    cxx23/concepts/void_expected_equal_as_bool.h
+    cxx23/concepts/void_expected_move_conv_constr.h)
+list(
+  TRANSFORM CXX23_EXPECTED_HEADERS
+  PREPEND ${PROJECT_SOURCE_DIR}/include/
+  OUTPUT_VARIABLE cxx23_expected_header_paths)
 target_sources(
   cxx23_expected
   INTERFACE FILE_SET
@@ -56,7 +84,7 @@ target_sources(
             BASE_DIRS
             ${PROJECT_SOURCE_DIR}/include
             FILES
-            ${PROJECT_SOURCE_DIR}/include/cxx23/expected.h)
+            ${cxx23_expected_header_paths})
 
 install(
   TARGETS cxx23_expected

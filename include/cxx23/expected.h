@@ -24,16 +24,32 @@
 #include <functional>
 #include <exception>
 #include <initializer_list>
+#include <cxx23/expected_fwd.h>
+#include <cxx23/concepts/equal_as_bool.h>
+#include <cxx23/concepts/expected_constraint.h>
+#include <cxx23/concepts/expected_conv_constr.h>
+#include <cxx23/concepts/expected_copy_conv_constr.h>
+#include <cxx23/concepts/expected_equal_as_bool.h>
+#include <cxx23/concepts/expected_move_conv_constr.h>
+#include <cxx23/concepts/expected_value_constr.h>
+#include <cxx23/concepts/explicit_trivially_relocatable.h>
+#include <cxx23/concepts/is_expected.h>
+#include <cxx23/concepts/is_unexpected.h>
+#include <cxx23/concepts/not_expected.h>
+#include <cxx23/concepts/not_same_as.h>
+#include <cxx23/concepts/swap_constraints.h>
+#include <cxx23/concepts/trivially_relocatable.h>
+#include <cxx23/concepts/unexpected_constraint.h>
+#include <cxx23/concepts/unexpected_error_constr.h>
+#include <cxx23/concepts/value_equal_as_bool.h>
+#include <cxx23/concepts/void_expected_copy_conv_constr.h>
+#include <cxx23/concepts/void_expected_equal_as_bool.h>
+#include <cxx23/concepts/void_expected_move_conv_constr.h>
 
 namespace cxx23
   {
 ///\brief version of the interface of this expected; a library that needs a newer one checks it with static_assert
 inline constexpr unsigned expected_api_version{4u};
-
-template<typename T, typename E>
-class expected;
-template<typename E>
-class unexpected;
 
 struct unexpect_t
   {
@@ -44,85 +60,6 @@ inline constexpr unexpect_t unexpect;
 
 using std::in_place;
 using std::in_place_t;
-
-namespace detail
-  {
-  // By specialization and not by the members of T: a constraint of a constructor that asks for them depends on itself.
-  template<typename T>
-  inline constexpr bool is_unexpected_v = false;
-  template<typename E>
-  inline constexpr bool is_unexpected_v<unexpected<E>> = true;
-  template<typename T>
-  inline constexpr bool is_expected_v = false;
-  template<typename T, typename E>
-  inline constexpr bool is_expected_v<expected<T, E>> = true;
-  }  // namespace detail
-
-namespace concepts
-  {
-  template<typename T, typename V>
-  concept not_same_as = not std::same_as<T, V>;
-
-  template<typename T>
-  concept is_unexpected = detail::is_unexpected_v<T>;
-
-  template<typename E>
-  concept unexpected_constraint = requires {
-    requires not std::is_array_v<E>;
-    requires std::is_object_v<E>;
-    requires not is_unexpected<E>;
-    requires not std::is_const_v<E>;
-    requires not std::is_volatile_v<E>;
-    requires std::is_destructible_v<E>;
-  };
-
-  template<typename T>
-  concept is_expected = detail::is_expected_v<T>;
-
-  template<typename T>
-  concept not_expected = not is_expected<T>;
-
-  // Only the comparison that the operator makes: std::equality_comparable_with also compares each type with itself and
-  // comes back to the same operator.
-  template<typename T, typename U>
-  concept equal_as_bool = requires(T const & left, U const & right) {
-    { left == right } -> std::convertible_to<bool>;
-  };
-
-  template<typename T>
-  concept expected_constraint = requires {
-    requires not std::is_array_v<T>;
-    requires not std::is_reference_v<T>;
-    requires not std::is_function_v<T>;
-    requires std::is_destructible_v<T> or std::is_void_v<std::remove_cv_t<T>>;
-    requires not is_unexpected<T>;
-    requires not std::same_as<T, std::in_place_t>;
-    requires not std::same_as<T, unexpect_t>;
-  };
-
-  template<typename T, typename E>
-  concept swap_constraints = requires {
-    requires std::is_swappable_v<T> or std::is_void_v<T>;
-    requires std::is_swappable_v<E>;
-    requires std::is_move_constructible_v<T> or std::is_void_v<T>;
-    requires std::is_move_constructible_v<E>;
-    requires std::is_nothrow_move_constructible_v<T> or std::is_void_v<T> or std::is_nothrow_move_constructible_v<E>;
-  };
-
-  ///\brief the type declares relocation by copying the memory, the protocol of the containers of small_vectors
-  ///\details `consteval auto adl_decl_trivially_relocatable(T const *) -> bool` found by argument dependent lookup
-  template<typename T>
-  concept explicit_trivially_relocatable = requires(T const * value) {
-    { adl_decl_trivially_relocatable(value) } -> std::same_as<bool>;
-    requires adl_decl_trivially_relocatable(static_cast<T const *>(nullptr));
-  };
-
-  ///\brief relocation by copying the memory: trivial move and destruction or the declaration of the type
-  template<typename T>
-  concept trivially_relocatable = (std::is_trivially_move_constructible_v<T> and std::is_trivially_move_assignable_v<T>
-                                   and std::is_trivially_destructible_v<T>)
-                                  or explicit_trivially_relocatable<T>;
-  }  // namespace concepts
 
 namespace detail
   {
@@ -247,12 +184,9 @@ public:
   constexpr auto operator=(unexpected &&) -> unexpected & = default;
 
   template<typename Err = E>
-    requires requires {
-      requires concepts::not_expected<std::remove_cvref_t<Err>>;
-      requires concepts::not_same_as<std::remove_cvref_t<Err>, std::in_place_t>;
-      requires std::constructible_from<error_type, Err>;
-    }
-  constexpr explicit unexpected(Err && e) noexcept(std::is_nothrow_constructible_v<error_type, Err>) : error_(std::forward<Err>(e))
+    requires concepts::unexpected_error_constr<E, Err>
+  constexpr explicit unexpected(Err && e) noexcept(std::is_nothrow_constructible_v<error_type, Err>) :
+      error_(std::forward<Err>(e))
     {
     }
 
@@ -407,24 +341,6 @@ namespace detail
 
   }  // namespace detail
 
-namespace concepts
-  {
-  template<typename T, typename E, typename U, typename G>
-  concept expected_conv_constr = requires {
-    requires std::is_same_v<std::remove_cv_t<T>, bool>
-               or (not std::is_constructible_v<T, expected<U, G> &> and not std::is_constructible_v<T, expected<U, G>>
-                   and not std::is_constructible_v<T, expected<U, G> const &>
-                   and not std::is_constructible_v<T, expected<U, G> const>
-                   and not std::is_convertible_v<expected<U, G> &, T> and not std::is_convertible_v<expected<U, G>, T>
-                   and not std::is_convertible_v<expected<U, G> const &, T>
-                   and not std::is_convertible_v<expected<U, G> const, T>);
-    requires not std::is_constructible_v<unexpected<E>, expected<U, G> &>;
-    requires not std::is_constructible_v<unexpected<E>, expected<U, G>>;
-    requires not std::is_constructible_v<unexpected<E>, expected<U, G> const &>;
-    requires not std::is_constructible_v<unexpected<E>, expected<U, G> const>;
-  };
-  }  // namespace concepts
-
 // https://clang.llvm.org/docs/AttributeReference.html#trivial-abi
 // Attribute trivial_abi has no effect when the class has a non-static data member whose type is non-trivial for the
 // purposes of calls
@@ -524,11 +440,7 @@ public:
     }
 
   template<typename U, typename G>
-    requires requires {
-      requires std::is_constructible_v<T, std::add_lvalue_reference_t<U const>>;
-      requires std::is_constructible_v<E, G const &>;
-      requires concepts::expected_conv_constr<T, E, U, G>;
-    }
+    requires concepts::expected_copy_conv_constr<T, E, U, G>
   constexpr explicit(not std::is_convertible_v<std::add_lvalue_reference_t<U const>, T> or not std::is_convertible_v<G const &, E>) expected(
     expected<U, G> const & rh
   ) noexcept(std::is_nothrow_constructible_v<value_type, U const &> and std::is_nothrow_constructible_v<error_type, G const &>) :
@@ -541,11 +453,7 @@ public:
     }
 
   template<typename U, typename G>
-    requires requires {
-      requires std::is_constructible_v<T, U>;
-      requires std::is_constructible_v<E, G>;
-      requires concepts::expected_conv_constr<T, E, U, G>;
-    }
+    requires concepts::expected_move_conv_constr<T, E, U, G>
   constexpr explicit(not std::is_convertible_v<U, T> or not std::is_convertible_v<G, E>) expected(
     expected<U, G> && rh
   ) noexcept(std::is_nothrow_constructible_v<value_type, U> and std::is_nothrow_constructible_v<error_type, G>) :
@@ -558,13 +466,7 @@ public:
     }
 
   template<typename U = T>
-    requires requires {
-      requires not std::same_as<std::remove_cvref_t<U>, std::in_place_t>;
-      requires not std::same_as<expected, std::remove_cvref_t<U>>;
-      requires std::is_constructible_v<T, U>;
-      requires not concepts::is_unexpected<std::remove_cvref_t<U>>;
-      requires not std::same_as<bool, T> or not concepts::is_expected<std::remove_cvref_t<U>>;
-    }
+    requires concepts::expected_value_constr<T, E, U>
   constexpr explicit(not std::is_convertible_v<U, T>) expected(
     U && v
   ) noexcept(std::is_nothrow_constructible_v<value_type, decltype(std::forward<U>(v))>) :
@@ -1095,11 +997,7 @@ public:
     }
 
   template<typename T2, typename E2>
-    requires requires {
-      requires(not std::is_void_v<T2>);
-      requires concepts::equal_as_bool<value_type, T2>;
-      requires concepts::equal_as_bool<error_type, E2>;
-    }
+    requires concepts::expected_equal_as_bool<value_type, error_type, T2, E2>
   friend constexpr bool operator==(expected const & lhs, expected<T2, E2> const & rhs) noexcept(
     noexcept(*lhs == *rhs) and noexcept(lhs.error() == rhs.error())
   )
@@ -1115,10 +1013,7 @@ public:
 
   // V keeps a value from being converted to `expected` for this comparison, for example a function whose type names it.
   template<typename T2, std::same_as<value_type> V>
-    requires requires {
-      requires concepts::not_expected<T2>;
-      requires concepts::equal_as_bool<value_type, T2>;
-    }
+    requires concepts::value_equal_as_bool<value_type, T2>
   friend constexpr bool operator==(expected<V, error_type> const & x, T2 const & val) noexcept(noexcept(*x == val))
     { return x.has_value() and (*x == val); }
 
@@ -1195,11 +1090,7 @@ public:
     }
 
   template<typename U, typename G>
-    requires requires {
-      requires std::same_as<U, void>;
-      requires std::is_constructible_v<E, G const &>;
-      requires concepts::expected_conv_constr<void, E, U, G>;
-    }
+    requires concepts::void_expected_copy_conv_constr<E, U, G>
   constexpr explicit(not std::is_convertible_v<G const &, E>) expected(
     expected<U, G> const & rh
   ) noexcept(std::is_nothrow_constructible_v<error_type, decltype(std::forward<G const &>(rh.error()))>) :
@@ -1210,11 +1101,7 @@ public:
     }
 
   template<typename U, typename G>
-    requires requires {
-      requires std::same_as<U, void>;
-      requires std::is_constructible_v<E, G>;
-      requires concepts::expected_conv_constr<void, E, U, G>;
-    }
+    requires concepts::void_expected_move_conv_constr<E, U, G>
   constexpr explicit(not std::is_convertible_v<G, E>) expected(
     expected<U, G> && rh
   ) noexcept(std::is_nothrow_constructible_v<error_type, decltype(std::forward<G>(rh.error()))>) :
@@ -1521,10 +1408,7 @@ public:
     }
 
   template<typename T2, typename E2>
-    requires requires {
-      requires std::is_void_v<T2>;
-      requires concepts::equal_as_bool<error_type, E2>;
-    }
+    requires concepts::void_expected_equal_as_bool<error_type, T2, E2>
   friend constexpr bool
     operator==(expected const & lhs, expected<T2, E2> const & rhs) noexcept(noexcept(lhs.error() == rhs.error()))
     {

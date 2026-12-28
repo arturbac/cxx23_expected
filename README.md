@@ -61,4 +61,35 @@ the new object may throw. The old object then moves by copying the memory instea
 and comes back the same way when the construction throws; in a swap both the value and the error must relocate. In constant
 evaluation the expected always moves. `noexcept` and the constraints of the operations do not change.
 
+## Concepts
+
+Every concept of `cxx23::concepts` is in its own header `<cxx23/concepts/NAME.h>`, which includes only what the concept
+uses; code that needs only a concept does not include the whole class. Concepts that name `expected` or `unexpected` take
+the declarations from `<cxx23/expected_fwd.h>`. `<cxx23/expected.h>` includes all of them.
+
+```cpp
+#include <cxx23/concepts/is_expected.h>
+
+template<cxx23::concepts::is_expected Result>
+auto log_result(Result const & result) -> void;
+```
+
+| header | the concept is true when |
+|---|---|
+| `is_expected.h`, `not_expected.h` | the type is (is not) a specialization of `expected` |
+| `is_unexpected.h` | the type is a specialization of `unexpected` |
+| `not_same_as.h` | the two types differ |
+| `equal_as_bool.h` | `left == right` gives a value convertible to `bool` |
+| `unexpected_constraint.h` | the type is a valid error type |
+| `expected_constraint.h` | the type is a valid value type, `void` included |
+| `swap_constraints.h` | `expected<T, E>` can swap |
+| `explicit_trivially_relocatable.h` | the type declares relocation by copying the memory (see Relocation) |
+| `trivially_relocatable.h` | the type relocates by copying the memory: trivially or by its declaration |
+| `unexpected_error_constr.h` | `unexpected<E>` constructs its error from the argument |
+| `expected_value_constr.h` | `expected<T, E>` constructs its value from the argument |
+| `expected_conv_constr.h`, `expected_copy_conv_constr.h`, `expected_move_conv_constr.h`, `void_expected_copy_conv_constr.h`, `void_expected_move_conv_constr.h` | `expected<T, E>` converts from another `expected<U, G>` |
+| `expected_equal_as_bool.h`, `value_equal_as_bool.h`, `void_expected_equal_as_bool.h` | `expected` compares with another `expected` or with a value |
+
+The concepts of conversion need a complete `expected<U, G>`, as in the constructors that use them.
+
 License: [Boost Software License 1.0](LICENSE).

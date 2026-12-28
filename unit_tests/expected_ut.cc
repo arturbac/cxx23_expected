@@ -39,6 +39,147 @@ static_assert(not concepts::not_expected<expected<void, int>>);
 static_assert(not concepts::not_expected<expected<int, int>>);
 static_assert(not concepts::not_expected<expected<non_trivial, int>>);
 
+// every concept of the library with types inside its domain and outside it
+namespace concepts_test
+  {
+struct no_equal
+  {
+  };
+
+struct not_movable
+  {
+  not_movable(not_movable &&) = delete;
+  };
+
+struct throwing_move
+  {
+  throwing_move(throwing_move &&) noexcept(false);
+  auto operator=(throwing_move &&) -> throwing_move &;
+  };
+
+// a move that is not trivial, with a declaration of relocation
+struct declared
+  {
+  declared(declared &&) noexcept;
+  };
+
+consteval auto adl_decl_trivially_relocatable(declared const *) -> bool { return true; }
+
+// a move that is not trivial, with a declaration that says no
+struct declared_false
+  {
+  declared_false(declared_false &&) noexcept;
+  };
+
+consteval auto adl_decl_trivially_relocatable(declared_false const *) -> bool { return false; }
+
+static_assert(concepts::not_same_as<int, long>);
+static_assert(not concepts::not_same_as<int, int>);
+
+static_assert(concepts::is_unexpected<unexpected<int>>);
+static_assert(not concepts::is_unexpected<int>);
+static_assert(not concepts::is_unexpected<expected<int, int>>);
+
+static_assert(concepts::is_expected<expected<int, int>>);
+static_assert(concepts::is_expected<expected<void, int>>);
+static_assert(not concepts::is_expected<int>);
+static_assert(not concepts::is_expected<unexpected<int>>);
+
+static_assert(concepts::unexpected_constraint<int>);
+static_assert(concepts::unexpected_constraint<test_error>);
+static_assert(not concepts::unexpected_constraint<int[2]>);
+static_assert(not concepts::unexpected_constraint<int const>);
+static_assert(not concepts::unexpected_constraint<int volatile>);
+static_assert(not concepts::unexpected_constraint<int &>);
+static_assert(not concepts::unexpected_constraint<void>);
+static_assert(not concepts::unexpected_constraint<unexpected<int>>);
+
+static_assert(concepts::expected_constraint<int>);
+static_assert(concepts::expected_constraint<void>);
+static_assert(concepts::expected_constraint<void const>);
+static_assert(not concepts::expected_constraint<int &>);
+static_assert(not concepts::expected_constraint<int[2]>);
+static_assert(not concepts::expected_constraint<int()>);
+static_assert(not concepts::expected_constraint<unexpected<int>>);
+static_assert(not concepts::expected_constraint<std::in_place_t>);
+static_assert(not concepts::expected_constraint<unexpect_t>);
+
+static_assert(concepts::equal_as_bool<int, long>);
+static_assert(not concepts::equal_as_bool<int, no_equal>);
+
+static_assert(concepts::swap_constraints<int, int>);
+static_assert(concepts::swap_constraints<void, int>);
+static_assert(concepts::swap_constraints<throwing_move, int>);
+static_assert(concepts::swap_constraints<int, throwing_move>);
+static_assert(not concepts::swap_constraints<throwing_move, throwing_move>);
+static_assert(not concepts::swap_constraints<not_movable, int>);
+static_assert(not concepts::swap_constraints<int, not_movable>);
+static_assert(not concepts::swap_constraints<void, not_movable>);
+
+static_assert(concepts::explicit_trivially_relocatable<declared>);
+static_assert(concepts::explicit_trivially_relocatable<expected<int, int>>);
+static_assert(not concepts::explicit_trivially_relocatable<int>);
+static_assert(not concepts::explicit_trivially_relocatable<declared_false>);
+static_assert(not concepts::explicit_trivially_relocatable<non_trivial>);
+
+static_assert(concepts::trivially_relocatable<int>);
+static_assert(concepts::trivially_relocatable<declared>);
+static_assert(not concepts::trivially_relocatable<declared_false>);
+static_assert(not concepts::trivially_relocatable<non_trivial>);
+
+// the constructors evaluate the concepts of conversion with a complete expected<U, G>; the tests do the same
+static_assert(sizeof(expected<int, int>) != 0u);
+static_assert(sizeof(expected<void, int>) != 0u);
+
+static_assert(concepts::expected_conv_constr<long, int, int, int>);
+static_assert(concepts::expected_conv_constr<bool, int, int, int>);
+static_assert(not concepts::expected_conv_constr<expected<long, int>, int, int, int>);
+
+static_assert(concepts::unexpected_error_constr<int, long>);
+static_assert(concepts::unexpected_error_constr<int, int const &>);
+static_assert(not concepts::unexpected_error_constr<int, std::in_place_t>);
+static_assert(not concepts::unexpected_error_constr<int, no_equal>);
+
+static_assert(concepts::expected_copy_conv_constr<long, int, int, int>);
+static_assert(not concepts::expected_copy_conv_constr<int, int, no_equal, int>);
+static_assert(not concepts::expected_copy_conv_constr<int, int, int, no_equal>);
+static_assert(not concepts::expected_copy_conv_constr<expected<long, int>, int, int, int>);
+
+static_assert(concepts::expected_move_conv_constr<long, int, int, int>);
+static_assert(not concepts::expected_move_conv_constr<int, int, no_equal, int>);
+static_assert(not concepts::expected_move_conv_constr<int, int, int, no_equal>);
+static_assert(not concepts::expected_move_conv_constr<expected<long, int>, int, int, int>);
+
+static_assert(concepts::void_expected_copy_conv_constr<long, void, int>);
+static_assert(not concepts::void_expected_copy_conv_constr<long, int, int>);
+static_assert(not concepts::void_expected_copy_conv_constr<int, void, no_equal>);
+
+static_assert(concepts::void_expected_move_conv_constr<long, void, int>);
+static_assert(not concepts::void_expected_move_conv_constr<long, int, int>);
+static_assert(not concepts::void_expected_move_conv_constr<int, void, no_equal>);
+
+static_assert(concepts::expected_value_constr<long, int, int>);
+static_assert(concepts::expected_value_constr<bool, int, int>);
+static_assert(not concepts::expected_value_constr<int, int, std::in_place_t>);
+static_assert(not concepts::expected_value_constr<int, int, expected<int, int>>);
+static_assert(not concepts::expected_value_constr<int, int, unexpected<int>>);
+static_assert(not concepts::expected_value_constr<bool, int, expected<int, int>>);
+static_assert(not concepts::expected_value_constr<int, int, no_equal>);
+
+static_assert(concepts::expected_equal_as_bool<int, int, long, long>);
+static_assert(not concepts::expected_equal_as_bool<int, int, void, int>);
+static_assert(not concepts::expected_equal_as_bool<int, int, no_equal, int>);
+static_assert(not concepts::expected_equal_as_bool<int, int, int, no_equal>);
+
+static_assert(concepts::value_equal_as_bool<int, long>);
+static_assert(not concepts::value_equal_as_bool<int, expected<int, int>>);
+static_assert(not concepts::value_equal_as_bool<int, no_equal>);
+
+static_assert(concepts::void_expected_equal_as_bool<int, void, long>);
+static_assert(not concepts::void_expected_equal_as_bool<int, int, int>);
+static_assert(not concepts::void_expected_equal_as_bool<int, void, no_equal>);
+  }  // namespace concepts_test
+
 namespace relocation_test
   {
 // a move that is not trivial, declared relocatable by copying the memory like the types of small_vectors

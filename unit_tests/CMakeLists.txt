@@ -139,3 +139,23 @@ else()
         ${CMAKE_CURRENT_SOURCE_DIR}/compile_pass/expected_weak_vtables.cc)
   endif()
 endif()
+
+# Every header compiles alone: it includes everything that it uses. One source with one include per header.
+add_library(cxx23_expected_headers_alone OBJECT)
+foreach(header IN LISTS CXX23_EXPECTED_HEADERS)
+  string(
+    MAKE_C_IDENTIFIER
+    "${header}"
+    header_id)
+  set(header_source ${CMAKE_CURRENT_BINARY_DIR}/headers_alone/${header_id}.cc)
+  file(
+    CONFIGURE
+    OUTPUT
+    ${header_source}
+    CONTENT
+    "#include <${header}>\n")
+  target_sources(cxx23_expected_headers_alone PRIVATE ${header_source})
+endforeach()
+target_link_libraries(cxx23_expected_headers_alone PRIVATE cxx23_expected::cxx23_expected)
+target_compile_options(cxx23_expected_headers_alone PRIVATE ${CXX23_EXPECTED_COMPILE_OPTIONS})
+add_dependencies(unit_tests cxx23_expected_headers_alone)
