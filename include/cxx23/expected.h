@@ -931,7 +931,7 @@ template<typename T, typename E>
 class [[nodiscard, clang::trivial_abi]] expected<T, E>
   {
 public:
-  using value_type = void;
+  using value_type = T;
   using error_type = E;
   using unexpected_type = unexpected<E>;
   template<typename U>
@@ -986,7 +986,7 @@ public:
     }
 
   template<typename U, typename G>
-    requires concepts::void_expected_copy_conv_constr<E, U, G>
+    requires concepts::void_expected_copy_conv_constr<T, E, U, G>
   constexpr explicit(not std::is_convertible_v<G const &, E>) expected(
     expected<U, G> const & rh
   ) noexcept(std::is_nothrow_constructible_v<error_type, decltype(std::forward<G const &>(rh.error()))>) :
@@ -997,7 +997,7 @@ public:
     }
 
   template<typename U, typename G>
-    requires concepts::void_expected_move_conv_constr<E, U, G>
+    requires concepts::void_expected_move_conv_constr<T, E, U, G>
   constexpr explicit(not std::is_convertible_v<G, E>) expected(
     expected<U, G> && rh
   ) noexcept(std::is_nothrow_constructible_v<error_type, decltype(std::forward<G>(rh.error()))>) :

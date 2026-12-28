@@ -5,19 +5,18 @@
 #pragma once
 
 #include <cxx23/concepts/expected_conv_constr.h>
-#include <concepts>
 #include <type_traits>
 
 namespace cxx23::concepts
   {
-///\brief expected<void, E> constructs from expected<U, G> && with U void
+///\brief expected<T, E> with T cv void constructs from expected<U, G> && with U cv void
 ///\details the same expected takes its copy or move constructor; the first requirement ends the check before an E
 /// like std::any asks whether the same expected is copyable, which clang 23 reports as a recursion of the constraint
-template<typename E, typename U, typename G>
+template<typename T, typename E, typename U, typename G>
 concept void_expected_move_conv_constr = requires {
-  requires not std::is_same_v<expected<U, G>, expected<void, E>>;
-  requires std::same_as<U, void>;
+  requires not std::is_same_v<expected<U, G>, expected<T, E>>;
+  requires std::is_void_v<U>;
   requires std::is_constructible_v<E, G>;
-  requires expected_conv_constr<void, E, U, G>;
+  requires expected_conv_constr<T, E, U, G>;
 };
   }  // namespace cxx23::concepts

@@ -187,15 +187,19 @@ static_assert(not concepts::expected_move_conv_constr<int, int, int, no_equal_t>
 static_assert(not concepts::expected_move_conv_constr<expected<long, int>, int, int, int>);
 static_assert(not concepts::expected_move_conv_constr<int, int, int, int>);  // the same expected
 
-static_assert(concepts::void_expected_copy_conv_constr<long, void, int>);
-static_assert(not concepts::void_expected_copy_conv_constr<long, int, int>);
-static_assert(not concepts::void_expected_copy_conv_constr<int, void, no_equal_t>);
-static_assert(not concepts::void_expected_copy_conv_constr<int, void, int>);  // the same expected
+static_assert(concepts::void_expected_copy_conv_constr<void, long, void, int>);
+static_assert(not concepts::void_expected_copy_conv_constr<void, long, int, int>);
+static_assert(not concepts::void_expected_copy_conv_constr<void, int, void, no_equal_t>);
+static_assert(not concepts::void_expected_copy_conv_constr<void, int, void, int>);  // the same expected
 
-static_assert(concepts::void_expected_move_conv_constr<long, void, int>);
-static_assert(not concepts::void_expected_move_conv_constr<long, int, int>);
-static_assert(not concepts::void_expected_move_conv_constr<int, void, no_equal_t>);
-static_assert(not concepts::void_expected_move_conv_constr<int, void, int>);  // the same expected
+static_assert(concepts::void_expected_move_conv_constr<void, long, void, int>);
+static_assert(not concepts::void_expected_move_conv_constr<void, long, int, int>);
+static_assert(not concepts::void_expected_move_conv_constr<void, int, void, no_equal_t>);
+static_assert(not concepts::void_expected_move_conv_constr<void, int, void, int>);  // the same expected
+static_assert(concepts::void_expected_copy_conv_constr<void const, int, void, int>);
+static_assert(not concepts::void_expected_copy_conv_constr<void const, int, void const, int>);  // the same expected
+static_assert(concepts::void_expected_move_conv_constr<void const, int, void, int>);
+static_assert(not concepts::void_expected_move_conv_constr<void const, int, void const, int>);  // the same expected
 
 static_assert(concepts::expected_value_constr<long, int, int>);
 static_assert(concepts::expected_value_constr<bool, int, int>);
@@ -245,6 +249,7 @@ static_assert(small_vectors_marker<expected<int, int>>);
 static_assert(small_vectors_marker<expected<void, int>>);
 static_assert(small_vectors_marker<expected<int const, int>>);
 static_assert(small_vectors_marker<expected<void const, int>>);
+static_assert(std::is_same_v<expected<void const, int>::value_type, void const>);
 static_assert(small_vectors_marker<expected<marked_t const, int>>);
 static_assert(small_vectors_marker<expected<marked_t, int>>);
 static_assert(small_vectors_marker<expected<int, marked_t>>);
@@ -549,11 +554,17 @@ static void do_test(test_result & result)
         expected<int, int> const mapped{success.transform([]() { return 2; })};
         constexpr_test(mapped == 2, "transform of expected<void const, E> did not call the function");
         auto const long_error{failure.transform_error([](int error) { return static_cast<long>(error); })};
+        static_assert(std::is_same_v<decltype(long_error), expected<void const, long> const>);
         constexpr_test(long_error.error() == 3L, "transform_error of expected<void const, E> lost the error");
         expected<void const, int> const recovered{failure.or_else([](int) { return expected<void const, int>{}; })};
         constexpr_test(recovered.has_value(), "or_else of expected<void const, E> did not recover");
         failure = success;
         constexpr_test(failure.has_value(), "assignment of expected<void const, E> did not copy the state");
+        expected<void, int> const plain_failure{unexpect, 4};
+        expected<void const, int> const converted_failure{plain_failure};
+        constexpr_test(converted_failure.error() == 4, "conversion from expected<void, E> const & lost the error");
+        expected<void const, int> const converted_success{expected<void, int>{}};
+        constexpr_test(converted_success.has_value(), "conversion from expected<void, E> && lost the state");
         return test_result{test_result::succeed};
       }
     };
