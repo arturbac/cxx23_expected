@@ -19,7 +19,6 @@
 #include <type_traits>
 #include <memory>
 #include <new>
-#include <cstring>
 #include <cassert>
 #include <functional>
 #include <exception>
@@ -45,6 +44,10 @@
 #include <cxx23/concepts/void_expected_copy_conv_constr.h>
 #include <cxx23/concepts/void_expected_equal_as_bool.h>
 #include <cxx23/concepts/void_expected_move_conv_constr.h>
+#include <cxx23/detail/relocate_by_memcpy.h>
+#include <cxx23/detail/relocation_guard_t.h>
+#include <cxx23/detail/revert_address_t.h>
+#include <cxx23/detail/revert_if_except_t.h>
 
 namespace cxx23
   {
@@ -68,116 +71,6 @@ namespace detail
   inline constexpr bool swap_no_throw
     = (std::is_nothrow_move_constructible_v<T> or std::is_void_v<T>) and std::is_nothrow_move_constructible_v<E>
       and (std::is_nothrow_swappable_v<T> or std::is_void_v<T>) and std::is_nothrow_swappable_v<E>;
-
-  // The address to build the value again at. Only revert_if_except_t<false, T> has it; the empty base of the other
-  // takes no space. A T aligned above a pointer leaves a hole after the address in revert_if_except_t<false, T>.
-  // T without a concept: any value or error of expected, also const; revert_if_except_t states what it needs.
-  template<bool use_noexcept, typename T>
-  struct revert_address_t
-    {
-    T * release_address{};
-    };
-
-  template<typename T>
-  struct revert_address_t<true, T>
-    {
-    };
-
-  template<bool use_noexcept, typename T>
-  struct revert_if_except_t : revert_address_t<use_noexcept, T>
-    {
-    T value;
-
-    constexpr explicit revert_if_except_t(T && v) : value(std::move(v)) {}
-
-    revert_if_except_t(revert_if_except_t const &) = delete;
-    revert_if_except_t(revert_if_except_t &&) = delete;
-    auto operator=(revert_if_except_t const &) -> revert_if_except_t & = delete;
-    auto operator=(revert_if_except_t &&) -> revert_if_except_t & = delete;
-
-    /// Destroys the object the value was moved from; from now on the destructor builds it again at the same address.
-    constexpr void destroy_source(T * source) noexcept
-      {
-      if constexpr(not use_noexcept)
-        this->release_address = std::launder(source);  // the address of the storage, it outlives the object
-      std::destroy_at(source);
-      }
-
-    constexpr ~revert_if_except_t()
-      requires use_noexcept
-    = default;
-
-    constexpr T && release() noexcept [[clang::lifetimebound]]
-      {
-      if constexpr(not use_noexcept)
-        this->release_address = nullptr;
-      return std::move(value);
-      }
-
-    constexpr ~revert_if_except_t()
-      {
-      if constexpr(not use_noexcept)
-        if(this->release_address != nullptr)
-          std::construct_at(this->release_address, std::move(value));
-      }
-    };
-
-// the pragma is known only to clang; gcc warns about an unknown pragma (-Wunknown-pragmas)
-#ifdef __clang__
-#pragma clang unsafe_buffer_usage begin
-#endif
-  // Relocation by copying the memory is outside the object model of C++23; like the containers of small_vectors it is
-  // used only for types that are trivial or declare it, and never in constant evaluation. Each std::memcpy copies one
-  // whole object of a known size, so the warning of clang about calls to memcpy is off only for these two helpers.
-
-  ///\brief moves an object to another address by copying its memory; the source ends without its destructor
-  template<concepts::trivially_relocatable T>
-  void relocate_by_memcpy(T * target, T * source) noexcept
-    { std::memcpy(static_cast<void *>(target), static_cast<void const *>(source), sizeof(T)); }
-
-  ///\brief takes an object out of its storage by its bytes; puts them back unless the object goes elsewhere or ends
-  template<concepts::trivially_relocatable T>
-  class relocation_guard_t
-    {
-    T * storage_;
-
-      // a member of a union: neither built nor destroyed by the guard, it gets the bytes of the object taken out
-      union {
-      T relocated_;
-      };
-
-  public:
-    explicit relocation_guard_t(T * object [[clang::lifetimebound]]) noexcept : storage_{object}
-      { std::memcpy(static_cast<void *>(std::addressof(relocated_)), static_cast<void const *>(object), sizeof(T)); }
-
-    relocation_guard_t(relocation_guard_t const &) = delete;
-    relocation_guard_t(relocation_guard_t &&) = delete;
-    auto operator=(relocation_guard_t const &) -> relocation_guard_t & = delete;
-    auto operator=(relocation_guard_t &&) -> relocation_guard_t & = delete;
-
-    /// The object taken out goes to another storage.
-    void relocate_to(T * target) noexcept
-      {
-      storage_ = nullptr;
-      std::memcpy(static_cast<void *>(target), static_cast<void const *>(std::addressof(relocated_)), sizeof(T));
-      }
-
-    /// The storage holds another object now; the object taken out ends here.
-    void destroy_relocated() noexcept
-      {
-      storage_ = nullptr;
-      std::destroy_at(std::addressof(relocated_));
-      }
-
-    ~relocation_guard_t()
-      {
-      if(storage_ != nullptr)
-        std::memcpy(static_cast<void *>(storage_), static_cast<void const *>(std::addressof(relocated_)), sizeof(T));
-      }
-    };
-#ifdef __clang__
-#pragma clang unsafe_buffer_usage end
-#endif
   }  // namespace detail
 
 template<typename E>
@@ -410,8 +303,10 @@ private:
   static constexpr bool both_are_trivially_move_constructible
     = std::is_trivially_move_constructible_v<value_type> and std::is_trivially_move_constructible_v<error_type>;
 
+    // T may be const (C++23); the member is not, like in libstdc++, so std::construct_at and the relocation take its
+    // address; the access returns T, so the value stays const for the user
     union {
-    T value_;
+    std::remove_cv_t<T> value_;
     E error_;
     };
 

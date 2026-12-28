@@ -14,6 +14,9 @@ auto parse(std::string_view text) -> cxx23::expected<int, std::errc>;
 
 The type is marked `[[nodiscard]]`, so an ignored result gives a warning of the compiler.
 
+As `std::expected`, `expected<T, E>` with an `E` constructible from any `expected` (`bool` through its explicit
+`operator bool`, `std::any`) does not convert from another `expected<U, G>`.
+
 ## CMake
 
 The library gives the target `cxx23_expected::cxx23_expected`.

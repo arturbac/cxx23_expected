@@ -25,8 +25,8 @@ struct test_result
   {
   enum struct value_type : uint8_t
     {
-    succeed,
-    failed
+    failed,
+    succeed
     };
   using enum value_type;
   value_type value_{};
@@ -110,7 +110,7 @@ test_result require_throw(test_type const & test) noexcept
     }
   catch(except const &)
     {
-    return test_result{};
+    return test_result{test_result::succeed};
     }
   catch(...)
     {
@@ -128,7 +128,7 @@ test_result require_throw(test_type const & test) noexcept
     }
   catch(...)
     {
-    return test_result{};
+    return test_result{test_result::succeed};
     }
   return test_result{false};
   }
@@ -222,7 +222,7 @@ consteval test_result
   // problem at all
   return constexpr_test(detail::test_invoke<templ_list>::consteval_run(test), location);
 #else
-  return test_result{};
+  return test_result{test_result::succeed};
 #endif
   }
 
@@ -233,7 +233,7 @@ consteval test_result test()
   auto test_fn = [&counter]<typename value_type>(value_type const *) -> test_result
   {
     counter++;
-    return test_result{};
+    return test_result{test_result::succeed};
   };
 
   auto res = run_constexpr_test<traits_test_list>(test_fn);
@@ -305,7 +305,7 @@ consteval test_result
   // problem at all
   return constexpr_test(detail::test_invoke_dual<templ_list, templ_list2>::consteval_run(test), location);
 #else
-  return test_result{};
+  return test_result{test_result::succeed};
 #endif
   }
 
@@ -318,7 +318,7 @@ consteval test_result test_dual()
     = [&counter]<typename value_type, typename value_type2>(value_type const *, value_type2 const *) -> test_result
   {
     counter++;
-    return test_result{};
+    return test_result{test_result::succeed};
   };
 
   auto res = run_constexpr_test_dual<traits_test_list, traits_test_list2>(test_fn);

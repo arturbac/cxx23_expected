@@ -165,6 +165,11 @@ static_assert(not concepts::unexpected_error_constr<std::any, unexpected<std::an
 static_assert(not concepts::unexpected_error_constr<std::any, unexpected<std::any> const &>);
 static_assert(concepts::unexpected_error_constr<expected<int, int>, expected<int, int>>);
 static_assert(std::is_constructible_v<unexpected<expected<int, int>>, expected<int, int>>);
+// as std::expected: an E constructible from any expected (bool through its explicit operator bool, std::any) makes
+// unexpected<E> constructible from expected<U, G>, so expected<T, E> does not convert from another expected
+static_assert(not std::is_constructible_v<expected<long, bool>, expected<int, bool> const &>);
+static_assert(not std::is_constructible_v<expected<long, std::any>, expected<int, std::any>>);
+static_assert(std::is_constructible_v<expected<long, int>, expected<int, int> const &>);
 
 static_assert(concepts::expected_copy_conv_constr<long, int, int, int>);
 static_assert(not concepts::expected_copy_conv_constr<int, int, no_equal_t, int>);
@@ -321,7 +326,7 @@ static void do_test(test_result & result)
           {
           constexpr_test(moves == 0, "relocation by copying the memory called a move");
           }
-        return {};
+        return test_result{test_result::succeed};
       }
     };
     result |= run_consteval_test(fn_tmpl);
@@ -329,6 +334,67 @@ static void do_test(test_result & result)
   };
   }
   }  // namespace relocation_test
+
+namespace const_value_test
+  {
+// a copy and a move that are not trivial; no assignment, like any const value
+struct copied_t
+  {
+  int value;
+
+  constexpr explicit copied_t(int number) noexcept : value{number} {}
+
+  constexpr copied_t(copied_t const & other) noexcept : value{other.value} {}
+
+  constexpr copied_t(copied_t && other) noexcept : value{other.value} {}
+
+  auto operator=(copied_t const &) -> copied_t & = delete;
+  auto operator=(copied_t &&) -> copied_t & = delete;
+  constexpr ~copied_t() = default;
+  };
+
+// C++23 allows a const value type; the access gives the value as const
+static_assert(std::is_constructible_v<expected<int const, int>, std::in_place_t, int>);
+static_assert(std::is_copy_constructible_v<expected<copied_t const, int>>);
+static_assert(std::is_move_constructible_v<expected<copied_t const, int>>);
+static_assert(not std::is_copy_assignable_v<expected<copied_t const, int>>);
+static_assert(std::is_same_v<decltype(*std::declval<expected<copied_t const, int> &>()), copied_t const &>);
+static_assert(std::is_same_v<decltype(std::declval<expected<copied_t const, int> &>().value()), copied_t const &>);
+
+static void do_test(test_result & result)
+  {
+  "expected_const_value"_test = [&]
+  {
+    auto fn_tmpl{
+      []() -> metatests::test_result
+      {
+        {
+        expected<copied_t const, int> const source{in_place, 3};
+        expected<copied_t const, int> copy{source};
+        expected<copied_t const, int> const moved{std::move(copy)};
+        constexpr_test(source->value == 3 and moved->value == 3, "a const value was not copied and moved");
+        }
+        {
+        expected<int const, int> const number{2};
+        constexpr_test(number.value() == 2, "a const value was not built from a value");
+        }
+        {
+        expected<copied_t const, int> target{in_place, 1};
+        target = unexpected{4};
+        constexpr_test(
+          not target.has_value() and target.error() == 4, "assignment of an error did not replace a const value"
+        );
+        target.emplace(5);
+        constexpr_test(target.has_value() and target->value == 5, "emplace did not build a const value");
+        }
+      return test_result{test_result::succeed};
+      }
+    };
+    result |= run_consteval_test(fn_tmpl);
+    result |= run_constexpr_test(fn_tmpl);
+  };
+  }
+  }  // namespace const_value_test
 
 template<typename expected_return_type>
 struct implicit_test_t
@@ -453,7 +519,7 @@ static void do_test(test_result & result)
         );
         }
 
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -475,7 +541,7 @@ static void do_test(test_result & result)
     {
       constexpr_test(unexpected<int>{2} == unexpected<short>{short(2)});
       constexpr_test(unexpected<int>{2} != unexpected<short>{short(3)});
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test(fn_tmpl);
     result |= run_constexpr_test(fn_tmpl);
@@ -489,7 +555,7 @@ static void do_test(test_result & result)
       un1.swap(un2);
       constexpr_test(un1.error() == error_type(2));
       constexpr_test(un2.error() == error_type(1));
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -558,7 +624,7 @@ static void do_test(test_result & result)
         constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
     result |= run_constexpr_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
@@ -642,7 +708,7 @@ static void do_test(test_result & result)
         constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
 
     result |= run_consteval_test_dual<value_type_non_void_noexcept_list, error_type_list>(fn_tmpl);
@@ -694,7 +760,7 @@ static void do_test(test_result & result)
       constexpr_test(ex2.value() == 2);
       constexpr_test(implicit_test<expected<int, int>>(uint8_t{2}) == 2);
       }
-    return {};
+    return test_result{test_result::succeed};
     };
     result |= run_consteval_test(fn_tmpl);
     result |= run_constexpr_test(fn_tmpl);
@@ -740,7 +806,7 @@ static void do_test(test_result & result)
         constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -812,7 +878,7 @@ static void do_test(test_result & result)
         constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -835,7 +901,7 @@ static void do_test(test_result & result)
         constexpr_test(ex.has_value());
         constexpr_test(ex->value() == 2);
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test(fn_tmpl);
     result |= run_constexpr_test(fn_tmpl);
@@ -864,7 +930,7 @@ static void do_test(test_result & result)
         {
         constexpr_test(*std::add_const_t<expected_type>{in_place, value_type{2}} == value_type{2});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<value_type_non_void_list>(fn_tmpl);
     result |= run_constexpr_test<value_type_non_void_list>(fn_tmpl);
@@ -894,7 +960,7 @@ static void do_test(test_result & result)
       expected_type ex{unexpect, 4};
       constexpr_test(not static_cast<bool>(ex));
       }
-    return {};
+    return test_result{test_result::succeed};
     };
     result |= run_consteval_test(fn_tmpl);
     result |= run_constexpr_test(fn_tmpl);
@@ -923,7 +989,7 @@ static void do_test(test_result & result)
         {
         constexpr_test(std::add_const_t<expected_type>{in_place, value_type{2}}.value() == value_type{2});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<value_type_non_void_list>(fn_tmpl);
     result |= run_constexpr_test<value_type_non_void_list>(fn_tmpl);
@@ -944,7 +1010,7 @@ static void do_test(test_result & result)
         constexpr_test(ex.has_value());
         std::move(ex).value();  // if throws not a valid const eval expresion
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test(fn_tmpl);
     result |= run_constexpr_test(fn_tmpl);
@@ -994,7 +1060,7 @@ static void do_test(test_result & result)
       using expected_type = expected<void, error_type>;
       constexpr_test(std::add_const_t<expected_type>{unexpect, error_type{4}}.error() == error_type{4});
       }
-    return {};
+    return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -1023,7 +1089,7 @@ static void do_test(test_result & result)
       constexpr_test(ex.has_value());
       constexpr_test(ex.value() == value_type{4});
       }
-    return {};
+    return test_result{test_result::succeed};
     };
     result |= run_consteval_test_dual<value_type_non_void_noexcept_list, error_type_list>(fn_tmpl);
     result |= run_constexpr_test_dual<value_type_non_void_noexcept_list, error_type_list>(fn_tmpl);
@@ -1048,7 +1114,7 @@ static void do_test(test_result & result)
       ex.emplace();
       constexpr_test(ex.has_value());
       }
-    return {};
+    return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -1118,7 +1184,7 @@ static void do_test(test_result & result)
           constexpr_test(ex1.value() == value_type{2});
           }
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
     result |= run_constexpr_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
@@ -1173,7 +1239,7 @@ static void do_test(test_result & result)
         constexpr_test(ex1.has_value());
         constexpr_test(ex2.error() == error_type{4});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -1199,7 +1265,7 @@ static void do_test(test_result & result)
       constexpr_test(ex3 != ux);
       constexpr_test(ex4 == ux);
 
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
     result |= run_constexpr_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
@@ -1223,7 +1289,7 @@ static void do_test(test_result & result)
         constexpr_test(ex3 != ux);
         constexpr_test(ex4 == ux);
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -1264,7 +1330,7 @@ static void do_test(test_result & result)
         constexpr_test(std::same_as<decltype(res), expected_type>);
         constexpr_test(res == unexpected{error_type(2)});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
 
     result |= run_consteval_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
@@ -1293,7 +1359,7 @@ static void do_test(test_result & result)
         constexpr_test(std::same_as<decltype(res), expected_type>);
         constexpr_test(res == unexpected{error_type(2)});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
@@ -1316,7 +1382,7 @@ static void do_test(test_result & result)
         constexpr_test(std::same_as<decltype(res), expected_type>);
         constexpr_test(res == value_type(2));
         }
-      return {};
+      return test_result{test_result::succeed};
     };
 
     result |= run_consteval_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
@@ -1356,7 +1422,7 @@ static void do_test(test_result & result)
         constexpr_test(std::same_as<decltype(res), expected_type>);
         constexpr_test(res == unexpected{error_type(2)});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
 
     result |= run_consteval_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
@@ -1391,7 +1457,7 @@ static void do_test(test_result & result)
         constexpr_test(std::same_as<decltype(res), expected_type>);
         constexpr_test(res == unexpected{error_type(2)});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
 
     result |= run_consteval_test<error_type_list>(fn_tmpl);
@@ -1444,7 +1510,7 @@ static void do_test(test_result & result)
         constexpr_test(std::same_as<decltype(res), expected_type>);
         constexpr_test(res == unexpected{error_type(3)});
         }
-      return {};
+      return test_result{test_result::succeed};
     };
 
     result |= run_consteval_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
@@ -1456,10 +1522,11 @@ static void do_test(test_result & result)
 
 int main()
   {
-  test_result result;
+  test_result result{test_result::succeed};
   unexpected_test::do_test(result);
   expected_test::do_test(result);
   relocation_test::do_test(result);
+  const_value_test::do_test(result);
 
   return result ? EXIT_SUCCESS : EXIT_FAILURE;
   }
