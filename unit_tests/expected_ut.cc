@@ -317,7 +317,7 @@ static void do_test(test_result & result)
   {
   "expected_relocation"_test = [&]
   {
-    auto fn_tmpl{
+    auto const fn_tmpl{
       []() -> metatests::test_result
       {
         int moves{};
@@ -398,7 +398,7 @@ static void do_test(test_result & result)
   {
   "expected_const_value"_test = [&]
   {
-    auto fn_tmpl{
+    auto const fn_tmpl{
       []() -> metatests::test_result
       {
         {

@@ -10,7 +10,9 @@
 
 #ifndef SMALL_VECTORS_EXPECTED
 // the value 1 keeps `#if SMALL_VECTORS_EXPECTED` of older users working; it may be withdrawn in a future major version
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): users test it in #if, so it stays a macro
 #define SMALL_VECTORS_EXPECTED 1
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): users test it in #if, so it stays a macro
 #define SMALL_VECTORS_EXPECTED_API 4
 
 // Always this class and never std::expected: the same behaviour with every compiler and every C++ library.
@@ -409,9 +411,7 @@ public:
   template<typename G>
     requires std::is_constructible_v<E, G>
   constexpr explicit(not std::is_convertible_v<G, E>) expected(unexpected<G> && e) : has_value_{}
-    {
-    std::construct_at(std::addressof(error_), std::forward<G>(e.error()));
-    }
+    { std::construct_at(std::addressof(error_), std::move(e).error()); }
 
   constexpr ~expected()
     requires std::is_trivially_destructible_v<value_type> and std::is_trivially_destructible_v<error_type>
@@ -1037,9 +1037,7 @@ public:
   template<typename G>
     requires std::is_constructible_v<E, G>
   constexpr explicit(not std::is_convertible_v<G, E>) expected(unexpected<G> && e) : has_value_{}
-    {
-    std::construct_at(std::addressof(error_), std::forward<G>(e.error()));
-    }
+    { std::construct_at(std::addressof(error_), std::move(e).error()); }
 
 private:
   template<typename other_error_type>
