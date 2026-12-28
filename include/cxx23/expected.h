@@ -907,10 +907,12 @@ public:
       return false;
     }
 
-  // V keeps a value from being converted to `expected` for this comparison, for example a function whose type names it.
-  template<typename T2, std::same_as<value_type> V>
+  // X keeps a value from being converted to `expected` for this comparison, for example a function whose type names it;
+  // a parameter of the type `expected` itself and not `expected<V, error_type>`: cl took the operators of
+  // expected<T const, E> and expected<T, E> for one function template defined twice (C2995)
+  template<typename T2, std::same_as<expected> X>
     requires concepts::value_equal_as_bool<value_type, T2>
-  friend constexpr bool operator==(expected<V, error_type> const & x, T2 const & val) noexcept(noexcept(*x == val))
+  friend constexpr bool operator==(X const & x, T2 const & val) noexcept(noexcept(*x == val))
     { return x.has_value() and (*x == val); }
 
   template<typename E2>

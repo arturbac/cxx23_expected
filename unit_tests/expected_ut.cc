@@ -421,6 +421,32 @@ struct counted_t
   constexpr ~counted_t() = default;
   };
 
+// expected<T const, E> and expected<T, E> in one translation unit: each defines its own operator==(expected, T2);
+// cl 19.52 took them for one function defined twice (C2995)
+struct compared_t
+  {
+  int value{};
+
+  constexpr auto operator==(compared_t const &) const noexcept -> bool = default;
+  };
+
+static_assert(expected<compared_t const, int>{compared_t{1}} == compared_t{1});
+static_assert(expected<compared_t, int>{compared_t{1}} == compared_t{1});
+static_assert(compared_t{1} == expected<compared_t const, int>{compared_t{1}});
+static_assert(expected<compared_t const, int>{compared_t{1}} != compared_t{2});
+static_assert(expected<compared_t const, int>{unexpect, 1} != compared_t{1});
+
+template<typename A, typename B>
+concept equality_comparable_as = requires(A const & a, B const & b) { a == b; };
+
+// a pointer to a function whose type names expected<bool, int>: the operator is found by ADL, but the pointer is not
+// converted to expected<bool, int> through bool
+using expected_function_t = expected<bool, int> (*)();
+static_assert(not equality_comparable_as<expected_function_t, bool>);
+static_assert(not equality_comparable_as<bool, expected_function_t>);
+static_assert(equality_comparable_as<expected<bool, int>, bool>);
+static_assert(equality_comparable_as<bool, expected<bool, int>>);
+
 static void do_test(test_result & result)
   {
   "expected_const_value_copied_by_move"_test = [&]
