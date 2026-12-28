@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <cxx23/concepts/not_expected.h>
+#include <cxx23/expected_fwd.h>
 #include <cxx23/concepts/not_same_as.h>
 #include <concepts>
 #include <type_traits>
@@ -12,10 +12,12 @@
 
 namespace cxx23::concepts
   {
-///\brief unexpected<E> constructs its error from Err
+///\brief unexpected<E> constructs its error from Err, which is not unexpected<E> itself
+///\details A copy of unexpected<E> takes its copy constructor also from a non-const lvalue; otherwise an E that takes
+/// any type, like std::any, would wrap the unexpected in itself without end.
 template<typename E, typename Err>
 concept unexpected_error_constr = requires {
-  requires not_expected<std::remove_cvref_t<Err>>;
+  requires not_same_as<std::remove_cvref_t<Err>, unexpected<E>>;
   requires not_same_as<std::remove_cvref_t<Err>, std::in_place_t>;
   requires std::constructible_from<E, Err>;
 };

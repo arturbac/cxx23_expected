@@ -1,5 +1,6 @@
 #include <cxx23/expected.h>
 #include <unit_test_core.h>
+#include <any>
 
 // the version of the interface that libraries check with static_assert
 static_assert(cxx23::expected_api_version == 4u);
@@ -139,6 +140,13 @@ static_assert(concepts::unexpected_error_constr<int, long>);
 static_assert(concepts::unexpected_error_constr<int, int const &>);
 static_assert(not concepts::unexpected_error_constr<int, std::in_place_t>);
 static_assert(not concepts::unexpected_error_constr<int, no_equal>);
+// unexpected<E> itself takes the copy and move constructors, also an E that takes any type; an expected is an error
+// like any other
+static_assert(not concepts::unexpected_error_constr<int, unexpected<int> &>);
+static_assert(not concepts::unexpected_error_constr<std::any, unexpected<std::any> &>);
+static_assert(not concepts::unexpected_error_constr<std::any, unexpected<std::any> const &>);
+static_assert(concepts::unexpected_error_constr<expected<int, int>, expected<int, int>>);
+static_assert(std::is_constructible_v<unexpected<expected<int, int>>, expected<int, int>>);
 
 static_assert(concepts::expected_copy_conv_constr<long, int, int, int>);
 static_assert(not concepts::expected_copy_conv_constr<int, int, no_equal, int>);
@@ -412,6 +420,15 @@ static void do_test(test_result & result)
     };
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
+  };
+
+  // a copy of a non-const lvalue takes the copy constructor; with the constructor of the error std::any held the copied
+  // unexpected and copied it again without end
+  "unexpected_copy_of_non_const"_test = []
+  {
+    unexpected<std::any> source{in_place, 2};
+    unexpected<std::any> const copy{source};
+    ut::expect(std::any_cast<int>(&copy.error()) != nullptr) << "the copy holds the unexpected instead of its error";
   };
 
   "unexpected_compare"_test = [&]
