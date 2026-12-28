@@ -49,19 +49,30 @@ struct no_equal
 
 struct not_movable
   {
+  not_movable(not_movable const &) = delete;
   not_movable(not_movable &&) = delete;
+  auto operator=(not_movable const &) -> not_movable & = delete;
+  auto operator=(not_movable &&) -> not_movable & = delete;
+  ~not_movable() = default;
   };
 
 struct throwing_move
   {
+  throwing_move(throwing_move const &) = delete;
   throwing_move(throwing_move &&) noexcept(false);
-  auto operator=(throwing_move &&) -> throwing_move &;
+  auto operator=(throwing_move const &) -> throwing_move & = delete;
+  auto operator=(throwing_move &&) noexcept(false) -> throwing_move &;
+  ~throwing_move() = default;
   };
 
 // a move that is not trivial, with a declaration of relocation
 struct declared
   {
+  declared(declared const &) = delete;
   declared(declared &&) noexcept;
+  auto operator=(declared const &) -> declared & = delete;
+  auto operator=(declared &&) -> declared & = delete;
+  ~declared() = default;
   };
 
 consteval auto adl_decl_trivially_relocatable(declared const *) -> bool { return true; }
@@ -69,7 +80,11 @@ consteval auto adl_decl_trivially_relocatable(declared const *) -> bool { return
 // a move that is not trivial, with a declaration that says no
 struct declared_false
   {
+  declared_false(declared_false const &) = delete;
   declared_false(declared_false &&) noexcept;
+  auto operator=(declared_false const &) -> declared_false & = delete;
+  auto operator=(declared_false &&) -> declared_false & = delete;
+  ~declared_false() = default;
   };
 
 consteval auto adl_decl_trivially_relocatable(declared_false const *) -> bool { return false; }
@@ -88,7 +103,8 @@ static_assert(not concepts::is_expected<unexpected<int>>);
 
 static_assert(concepts::unexpected_constraint<int>);
 static_assert(concepts::unexpected_constraint<test_error>);
-static_assert(not concepts::unexpected_constraint<int[2]>);
+// an array type is outside the domain on purpose
+static_assert(not concepts::unexpected_constraint<int[2]>);  // NOLINT(*-avoid-c-arrays)
 static_assert(not concepts::unexpected_constraint<int const>);
 static_assert(not concepts::unexpected_constraint<int volatile>);
 static_assert(not concepts::unexpected_constraint<int &>);
@@ -99,7 +115,8 @@ static_assert(concepts::expected_constraint<int>);
 static_assert(concepts::expected_constraint<void>);
 static_assert(concepts::expected_constraint<void const>);
 static_assert(not concepts::expected_constraint<int &>);
-static_assert(not concepts::expected_constraint<int[2]>);
+// an array type is outside the domain on purpose
+static_assert(not concepts::expected_constraint<int[2]>);  // NOLINT(*-avoid-c-arrays)
 static_assert(not concepts::expected_constraint<int()>);
 static_assert(not concepts::expected_constraint<unexpected<int>>);
 static_assert(not concepts::expected_constraint<std::in_place_t>);
@@ -430,7 +447,8 @@ static void do_test(test_result & result)
   // unexpected and copied it again without end
   "unexpected_copy_of_non_const"_test = []
   {
-    unexpected<std::any> source{in_place, 2};
+    // the test needs a non-const lvalue
+    unexpected<std::any> source{in_place, 2};  // NOLINT(misc-const-correctness)
     unexpected<std::any> const copy{source};
     ut::expect(std::any_cast<int>(&copy.error()) != nullptr) << "the copy holds the unexpected instead of its error";
   };
