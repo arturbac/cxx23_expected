@@ -927,7 +927,7 @@ public:
   };
 
 template<typename T, typename E>
-  requires std::same_as<void, T>
+  requires std::is_void_v<T>
 class [[nodiscard, clang::trivial_abi]] expected<T, E>
   {
 public:

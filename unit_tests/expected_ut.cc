@@ -244,6 +244,7 @@ static_assert(not concepts::trivially_relocatable<non_trivial>);
 static_assert(small_vectors_marker<expected<int, int>>);
 static_assert(small_vectors_marker<expected<void, int>>);
 static_assert(small_vectors_marker<expected<int const, int>>);
+static_assert(small_vectors_marker<expected<void const, int>>);
 static_assert(small_vectors_marker<expected<marked_t const, int>>);
 static_assert(small_vectors_marker<expected<marked_t, int>>);
 static_assert(small_vectors_marker<expected<int, marked_t>>);
@@ -473,6 +474,34 @@ static void do_test(test_result & result)
         constexpr_test(target.has_value() and target->value == 5, "emplace did not build a const value");
         }
       return test_result{test_result::succeed};
+      }
+    };
+    result |= run_consteval_test(fn_tmpl);
+    result |= run_constexpr_test(fn_tmpl);
+  };
+
+  // C++23 allows cv void as the value type; it takes the specialization for void
+  "expected_void_const"_test = [&]
+  {
+    auto const fn_tmpl{
+      []() -> metatests::test_result
+      {
+        expected<void const, int> success;
+        expected<void const, int> failure{unexpect, 3};
+        success.value();
+        constexpr_test(success.has_value() and not failure.has_value(), "expected<void const, E> has a wrong state");
+        constexpr_test(failure.error() == 3, "expected<void const, E> lost the error");
+        expected<int, int> const next{success.and_then([]() { return expected<int, int>{1}; })};
+        constexpr_test(next == 1, "and_then of expected<void const, E> did not call the function");
+        expected<int, int> const mapped{success.transform([]() { return 2; })};
+        constexpr_test(mapped == 2, "transform of expected<void const, E> did not call the function");
+        auto const long_error{failure.transform_error([](int error) { return static_cast<long>(error); })};
+        constexpr_test(long_error.error() == 3L, "transform_error of expected<void const, E> lost the error");
+        expected<void const, int> const recovered{failure.or_else([](int) { return expected<void const, int>{}; })};
+        constexpr_test(recovered.has_value(), "or_else of expected<void const, E> did not recover");
+        failure = success;
+        constexpr_test(failure.has_value(), "assignment of expected<void const, E> did not copy the state");
+        return test_result{test_result::succeed};
       }
     };
     result |= run_consteval_test(fn_tmpl);
