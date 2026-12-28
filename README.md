@@ -2,7 +2,49 @@
 
 `cxx23::expected` — an implementation of `std::expected` with the same behaviour on every compiler and every C++ library,
 used by [small_vectors](https://github.com/arturbac/small_vectors) and [simple_enum](https://github.com/arturbac/simple_enum).
+Header only, C++23.
 
-The library is being moved here from small_vectors and simple_enum; the first release is 1.0.0.
+## Use
+
+```cpp
+#include <cxx23/expected.h>
+
+auto parse(std::string_view text) -> cxx23::expected<int, std::errc>;
+```
+
+The type is marked `[[nodiscard]]`, so an ignored result gives a warning of the compiler.
+
+## CMake
+
+The library gives the target `cxx23_expected::cxx23_expected`.
+
+With CPM:
+
+```cmake
+cpmaddpackage(
+  NAME
+  cxx23_expected
+  GITHUB_REPOSITORY
+  arturbac/cxx23_expected
+  GIT_TAG
+  v1.0.0)
+target_link_libraries(my_target PRIVATE cxx23_expected::cxx23_expected)
+```
+
+Installed: `find_package(cxx23_expected 1.0 CONFIG REQUIRED)`. The package version is compatible within the same major
+version.
+
+The unit tests are built when the library is the top project (option `CXX23_EXPECTED_ENABLE_TESTS`).
+
+## Version of the interface
+
+`cxx23::expected_api_version` is the version of the interface. A library that needs a newer interface checks it:
+
+```cpp
+static_assert(cxx23::expected_api_version >= 4u, "cxx23_expected 1.0.0 or newer is required");
+```
+
+The header gives a compile error when an older copy of this expected, from small_vectors or simple_enum, is included in the
+same translation unit.
 
 License: [Boost Software License 1.0](LICENSE).
