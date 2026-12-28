@@ -243,6 +243,8 @@ static_assert(not concepts::trivially_relocatable<non_trivial>);
 
 static_assert(small_vectors_marker<expected<int, int>>);
 static_assert(small_vectors_marker<expected<void, int>>);
+static_assert(small_vectors_marker<expected<int const, int>>);
+static_assert(small_vectors_marker<expected<marked_t const, int>>);
 static_assert(small_vectors_marker<expected<marked_t, int>>);
 static_assert(small_vectors_marker<expected<int, marked_t>>);
 static_assert(small_vectors_marker<expected<void, marked_t>>);

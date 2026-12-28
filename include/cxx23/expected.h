@@ -1330,7 +1330,8 @@ public:
 template<concepts::is_expected expected_type>
 consteval auto adl_decl_trivially_relocatable(expected_type const *) -> bool
   {
-  using value_type = expected_type::value_type;
+  // a const value is stored without const, so it relocates like the same type without const
+  using value_type = std::remove_cv_t<typename expected_type::value_type>;
   using error_type = expected_type::error_type;
   return (std::is_void_v<value_type> or concepts::trivially_relocatable<value_type>)
          and concepts::trivially_relocatable<error_type>;
