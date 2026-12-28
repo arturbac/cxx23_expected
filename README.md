@@ -49,10 +49,16 @@ same translation unit.
 
 ## Relocation
 
-`cxx23::expected<T, E>` declares `consteval bool adl_decl_trivially_relocatable(expected<T, E> const *)` in the namespace
-`cxx23`; the declaration also covers `expected<void, E>`. It is true when the value (or `void`) and the error relocate by
-copying the memory: their move and destruction are trivial, or the type declares the same function for itself. Containers
-that find this function by argument dependent lookup, like those of
+`cxx23::expected<T, E>` declares `consteval auto adl_decl_trivially_relocatable(expected<T, E> const *) -> bool` in the
+namespace `cxx23`; the declaration also covers `expected<void, E>`. It is true when the value (or `void`) and the error
+relocate by copying the memory: their move and destruction are trivial, or the type declares the same function for itself.
+Containers that find this function by argument dependent lookup, like those of
 [small_vectors](https://github.com/arturbac/small_vectors), move an expected by copying the memory without another header.
+
+The expected uses the same rule itself when it changes the state of an object: a swap of a value and an error, a swap of
+`expected<void, E>` and an assignment that replaces a value by an error or back when both the construction and the move of
+the new object may throw. The old object then moves by copying the memory instead of its move constructor and destructor,
+and comes back the same way when the construction throws; in a swap both the value and the error must relocate. In constant
+evaluation the expected always moves. `noexcept` and the constraints of the operations do not change.
 
 License: [Boost Software License 1.0](LICENSE).

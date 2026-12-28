@@ -71,6 +71,75 @@ static_assert(not small_vectors_marker<expected<non_trivial, int>>);
 static_assert(not small_vectors_marker<expected<int, non_trivial>>);
 static_assert(not small_vectors_marker<expected<void, non_trivial>>);
 static_assert(not small_vectors_marker<expected<marked, non_trivial>>);
+
+// declared relocatable; counts the moves, which relocation by copying the memory does not call
+struct counted_moves_t
+  {
+  int * moves;
+
+  constexpr explicit counted_moves_t(int & counter [[clang::lifetimebound]]) noexcept : moves{&counter} {}
+
+  constexpr counted_moves_t(counted_moves_t && other) noexcept : moves{other.moves} { ++*moves; }
+
+  constexpr auto operator=(counted_moves_t &&) noexcept -> counted_moves_t & = default;
+  constexpr ~counted_moves_t() = default;
+  };
+
+consteval auto adl_decl_trivially_relocatable(counted_moves_t const *) -> bool { return true; }
+
+// every move may fail, so a change of state relocates the old object out of the way
+struct move_may_fail_t
+  {
+  constexpr move_may_fail_t() noexcept = default;
+
+  constexpr move_may_fail_t(move_may_fail_t &&) noexcept(false) {}
+
+  constexpr auto operator=(move_may_fail_t &&) -> move_may_fail_t & = default;
+  constexpr ~move_may_fail_t() = default;
+  };
+
+static_assert(concepts::trivially_relocatable<counted_moves_t>);
+static_assert(not concepts::trivially_relocatable<move_may_fail_t>);
+
+static void do_test(test_result & result)
+  {
+  "expected_relocation"_test = [&]
+  {
+    auto fn_tmpl = []() -> metatests::test_result
+    {
+      int moves{};
+        {
+        expected<counted_moves_t, counted_moves_t> left{in_place, moves};
+        expected<counted_moves_t, counted_moves_t> right{unexpect, moves};
+        left.swap(right);
+        constexpr_test(not left.has_value() and right.has_value());
+        }
+        {
+        expected<void, counted_moves_t> left;
+        expected<void, counted_moves_t> right{unexpect, moves};
+        left.swap(right);
+        constexpr_test(not left.has_value() and right.has_value());
+        }
+        {
+        expected<move_may_fail_t, counted_moves_t> target{unexpect, moves};
+        target = expected<move_may_fail_t, counted_moves_t>{};
+        constexpr_test(target.has_value());
+        }
+      // constant evaluation moves, at runtime the memory is copied
+      if consteval
+        {
+        constexpr_test(moves != 0);
+        }
+      else
+        {
+        constexpr_test(moves == 0);
+        }
+      return {};
+    };
+    result |= run_consteval_test(fn_tmpl);
+    result |= run_constexpr_test(fn_tmpl);
+  };
+  }
   }  // namespace relocation_test
 
 template<typename expected_return_type>
@@ -1192,6 +1261,7 @@ int main()
   test_result result;
   unexpected_test::do_test(result);
   expected_test::do_test(result);
+  relocation_test::do_test(result);
 
   return result ? EXIT_SUCCESS : EXIT_FAILURE;
   }

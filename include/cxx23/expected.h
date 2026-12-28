@@ -9,7 +9,8 @@
 #endif
 
 #ifndef SMALL_VECTORS_EXPECTED
-#define SMALL_VECTORS_EXPECTED
+// the value 1 keeps `#if SMALL_VECTORS_EXPECTED` of older users working; it may be withdrawn in a future major version
+#define SMALL_VECTORS_EXPECTED 1
 #define SMALL_VECTORS_EXPECTED_API 4
 
 // Always this class and never std::expected: the same behaviour with every compiler and every C++ library.
@@ -18,6 +19,9 @@
 #include <type_traits>
 #include <memory>
 #include <new>
+#include <array>
+#include <cstddef>
+#include <cstring>
 #include <cassert>
 #include <functional>
 #include <exception>
@@ -167,6 +171,58 @@ namespace detail
           std::construct_at(release_address, std::move(value));
       }
     };
+
+#ifdef __clang__
+#pragma clang unsafe_buffer_usage begin
+#endif
+  // Relocation by copying the memory is outside the object model of C++23; like the containers of small_vectors it is
+  // used only for types that are trivial or declare it, and never in constant evaluation. Each std::memcpy copies one
+  // whole object of a known size, so the warning of clang about calls to memcpy is off only for these two helpers.
+
+  ///\brief moves an object to another address by copying its memory; the source ends without its destructor
+  template<concepts::trivially_relocatable T>
+  inline void relocate_by_memcpy(T * target, T * source) noexcept
+    { std::memcpy(static_cast<void *>(target), static_cast<void const *>(source), sizeof(T)); }
+
+  ///\brief takes the bytes of an object out of its storage; puts them back unless the object goes elsewhere or ends
+  template<concepts::trivially_relocatable T>
+  class relocation_guard_t
+    {
+    alignas(T) std::array<std::byte, sizeof(T)> bytes_{};
+    T * storage_;
+
+  public:
+    explicit relocation_guard_t(T * object [[clang::lifetimebound]]) noexcept : storage_{object}
+      { std::memcpy(bytes_.data(), static_cast<void const *>(object), sizeof(T)); }
+
+    relocation_guard_t(relocation_guard_t const &) = delete;
+    relocation_guard_t(relocation_guard_t &&) = delete;
+    auto operator=(relocation_guard_t const &) -> relocation_guard_t & = delete;
+    auto operator=(relocation_guard_t &&) -> relocation_guard_t & = delete;
+
+    /// The object taken out goes to another storage.
+    void relocate_to(T * target) noexcept
+      {
+      storage_ = nullptr;
+      std::memcpy(static_cast<void *>(target), bytes_.data(), sizeof(T));
+      }
+
+    /// The storage holds another object now; the object taken out ends here.
+    void destroy_relocated() noexcept
+      {
+      storage_ = nullptr;
+      std::destroy_at(std::launder(static_cast<T *>(static_cast<void *>(bytes_.data()))));
+      }
+
+    ~relocation_guard_t()
+      {
+      if(storage_ != nullptr)
+        std::memcpy(static_cast<void *>(storage_), bytes_.data(), sizeof(T));
+      }
+    };
+#ifdef __clang__
+#pragma clang unsafe_buffer_usage end
+#endif
   }  // namespace detail
 
 template<typename E>
@@ -597,6 +653,16 @@ private:
     else
       {
       static_assert(std::is_nothrow_move_constructible_v<EU>);
+      if constexpr(concepts::trivially_relocatable<EU>)
+        {
+        if not consteval
+          {
+          detail::relocation_guard_t<EU> old_object{old_value};
+          std::construct_at(new_value, std::forward<A>(arg));
+          old_object.destroy_relocated();
+          return;
+          }
+        }
       detail::revert_if_except_t<false, EU> obj(std::move(*old_value));
       obj.destroy_source(old_value);
       std::construct_at(new_value, std::forward<A>(arg));
@@ -1594,6 +1660,17 @@ namespace detail
       T * l_value, E * l_error, T * r_value, E * r_error
     ) noexcept(std::is_nothrow_move_constructible_v<T> and std::is_nothrow_move_constructible_v<E>)
       {
+      if constexpr(concepts::trivially_relocatable<T> and concepts::trivially_relocatable<E>)
+        {
+        if not consteval
+          {
+          // the value and the error of one object share the storage: the error waits in bytes on the stack
+          relocation_guard_t<E> error{r_error};
+          relocate_by_memcpy(r_value, l_value);
+          error.relocate_to(l_error);
+          return;
+          }
+        }
       if constexpr(std::is_nothrow_move_constructible_v<E>)
         {
         revert_if_except_t<std::is_nothrow_move_constructible_v<T>, E> temp{std::move(*r_error)};
@@ -1615,6 +1692,14 @@ namespace detail
     template<typename E>
     static constexpr void move_error(E * target, E * source) noexcept(std::is_nothrow_move_constructible_v<E>)
       {
+      if constexpr(concepts::trivially_relocatable<E>)
+        {
+        if not consteval
+          {
+          relocate_by_memcpy(target, source);
+          return;
+          }
+        }
       std::construct_at(target, std::move(*source));
       std::destroy_at(source);
       }

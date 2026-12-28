@@ -147,11 +147,52 @@ struct only_from_number_t
 
   explicit only_from_number_t(int number) noexcept : value{number} {}
   };
+
+// The move is not trivial and does not fail; the type declares relocation by copying the memory like the types of
+// small_vectors, so cxx23::expected may move it that way. Counts the living objects.
+struct relocated_t
+  {
+  int * living;
+  int value;
+
+  constexpr explicit relocated_t(int & counter [[clang::lifetimebound]], int number) noexcept :
+      living{&counter},
+      value{number}
+    { ++*living; }
+
+  constexpr relocated_t(relocated_t const & other) noexcept : living{other.living}, value{other.value} { ++*living; }
+
+  constexpr relocated_t(relocated_t && other) noexcept : living{other.living}, value{other.value} { ++*living; }
+
+  constexpr auto operator=(relocated_t const &) -> relocated_t & = default;
+  constexpr auto operator=(relocated_t &&) noexcept -> relocated_t & = default;
+
+  constexpr ~relocated_t() { --*living; }
+  };
+
+consteval auto adl_decl_trivially_relocatable(relocated_t const *) -> bool { return true; }
+
+// Every move may fail and none does; usable in constant evaluation.
+struct constant_move_may_fail_t
+  {
+  int value;
+
+  constexpr explicit constant_move_may_fail_t(int number) noexcept : value{number} {}
+
+  constexpr constant_move_may_fail_t(constant_move_may_fail_t const &) = default;
+
+  constexpr constant_move_may_fail_t(constant_move_may_fail_t && other) noexcept(false) : value{other.value} {}
+
+  constexpr auto operator=(constant_move_may_fail_t const &) -> constant_move_may_fail_t & = default;
+  constexpr auto operator=(constant_move_may_fail_t &&) -> constant_move_may_fail_t & = default;
+  constexpr ~constant_move_may_fail_t() = default;
+  };
   }  // namespace expected_conformance
 
 namespace
   {
 using expected_conformance::assignment_fails_t;
+using expected_conformance::constant_move_may_fail_t;
 using expected_conformance::construction_fails_t;
 using expected_conformance::copy_fails_t;
 using expected_conformance::counted_t;
@@ -161,6 +202,7 @@ using expected_conformance::move_fails_t;
 using expected_conformance::move_only_t;
 using expected_conformance::only_from_number_t;
 using expected_conformance::own_swap_t;
+using expected_conformance::relocated_t;
 
 using text_t = expected<std::string, int>;
 using number_t = expected<int, int>;
@@ -185,6 +227,57 @@ static_assert(
     number_t result{1};
     result = unexpected{2};
     return result.error() == 2;
+  }()
+);
+
+// Relocation does not change what may throw.
+static_assert(std::is_nothrow_swappable_v<expected<relocated_t, relocated_t>>);
+static_assert(std::is_nothrow_swappable_v<expected<void, relocated_t>>);
+static_assert(not std::is_nothrow_move_assignable_v<expected<move_fails_t, relocated_t>>);
+static_assert(not std::is_nothrow_assignable_v<expected<relocated_t, move_fails_t> &, unexpected<move_fails_t>>);
+
+// In constant evaluation the same results without relocation.
+static_assert(
+  []
+  {
+    int living{};
+    bool swapped{};
+      {
+      expected<relocated_t, relocated_t> left{std::in_place, living, 1};
+      expected<relocated_t, relocated_t> right{unexpect, living, 2};
+      left.swap(right);
+      swapped = not left.has_value() and left.error().value == 2 and right.value().value == 1 and living == 2;
+      }
+    return swapped and living == 0;
+  }()
+);
+
+static_assert(
+  []
+  {
+    int living{};
+    bool swapped{};
+      {
+      expected<void, relocated_t> left;
+      expected<void, relocated_t> right{unexpect, living, 3};
+      left.swap(right);
+      swapped = not left.has_value() and left.error().value == 3 and right.has_value() and living == 1;
+      }
+    return swapped and living == 0;
+  }()
+);
+
+static_assert(
+  []
+  {
+    int living{};
+    bool assigned{};
+      {
+      expected<constant_move_may_fail_t, relocated_t> target{unexpect, living, 4};
+      target = expected<constant_move_may_fail_t, relocated_t>{std::in_place, 7};
+      assigned = target.has_value() and target.value().value == 7 and living == 0;
+      }
+    return assigned and living == 0;
   }()
 );
 
@@ -484,6 +577,98 @@ suite<"expected: construction and assignment"> const construction_suite{
       expect(number_t{1} == 1) << "a value and a number";
       expect(number_t{1} != unexpected{1}) << "a value and an error";
       expect(nothing_t{} == nothing_t{}) << "without a value type";
+    };
+  }
+};
+
+suite<"expected: change of state of types that declare relocation"> const relocation_suite{
+  []
+  {
+    "swap of a value and an error"_test = []
+    {
+      int living{};
+        {
+        expected<relocated_t, relocated_t> left{std::in_place, living, 1};
+        expected<relocated_t, relocated_t> right{unexpect, living, 2};
+        left.swap(right);
+        expect(fatal(not left.has_value() and right.has_value())) << "states not swapped";
+        expect(left.error().value == 2_i and right->value == 1_i) << "a value and an error not swapped";
+        expect(living == 2_i) << "living objects after the swap" << living;
+        left.swap(right);
+        expect(fatal(left.has_value() and not right.has_value())) << "states not swapped back";
+        expect(left->value == 1_i and right.error().value == 2_i) << "a value and an error not swapped back";
+        expect(living == 2_i) << "living objects after the second swap" << living;
+        }
+      expect(living == 0_i) << "living objects" << living;
+    };
+
+    "swap without a value type"_test = []
+    {
+      int living{};
+        {
+        expected<void, relocated_t> left;
+        expected<void, relocated_t> right{unexpect, living, 3};
+        left.swap(right);
+        expect(fatal(not left.has_value() and right.has_value())) << "states not swapped";
+        expect(left.error().value == 3_i) << "error" << left.error().value;
+        expect(living == 1_i) << "living objects after the swap" << living;
+        }
+      expect(living == 0_i) << "living objects" << living;
+    };
+
+    "assignment of a value in place of an error"_test = []
+    {
+      int living{};
+        {
+        expected<move_fails_t, relocated_t> target{unexpect, living, 4};
+        expected<move_fails_t, relocated_t> source;
+        target = std::move(source);
+        expect(fatal(target.has_value())) << "no value";
+        expect(living == 0_i) << "the error was not destroyed" << living;
+        }
+      expect(living == 0_i) << "living objects" << living;
+    };
+
+    "a failed assignment of a value keeps the error"_test = []
+    {
+      int living{};
+        {
+        expected<move_fails_t, relocated_t> target{unexpect, living, 4};
+        expected<move_fails_t, relocated_t> source;
+        source->fails = true;
+        expect(throws<std::bad_alloc>([&target, &source] { target = std::move(source); })) << "no exception";
+        expect(fatal(not target.has_value())) << "the error is lost";
+        expect(target.error().value == 4_i and target.error().living == &living) << "another error";
+        expect(living == 1_i) << "living objects after the exception" << living;
+        }
+      expect(living == 0_i) << "living objects" << living;
+    };
+
+    "assignment of an error in place of a value"_test = []
+    {
+      int living{};
+        {
+        expected<relocated_t, move_fails_t> target{std::in_place, living, 5};
+        target = unexpected<move_fails_t>{move_fails_t{}};
+        expect(fatal(not target.has_value())) << "no error";
+        expect(living == 0_i) << "the value was not destroyed" << living;
+        }
+      expect(living == 0_i) << "living objects" << living;
+    };
+
+    "a failed assignment of an error keeps the value"_test = []
+    {
+      int living{};
+        {
+        expected<relocated_t, move_fails_t> target{std::in_place, living, 5};
+        unexpected<move_fails_t> source{move_fails_t{}};
+        source.error().fails = true;
+        expect(throws<std::bad_alloc>([&target, &source] { target = std::move(source); })) << "no exception";
+        expect(fatal(target.has_value())) << "the value is lost";
+        expect(target->value == 5_i and target->living == &living) << "another value";
+        expect(living == 1_i) << "living objects after the exception" << living;
+        }
+      expect(living == 0_i) << "living objects" << living;
     };
   }
 };
