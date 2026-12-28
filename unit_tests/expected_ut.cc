@@ -438,6 +438,59 @@ static void do_test(test_result & result)
         constexpr_test(not source->moved_from, "value_or && changed a const value");
         }
         {
+        expected<counted_t const, int> source{in_place};
+        expected<int, int> const copies{std::move(source).and_then(
+          [](auto && value) -> expected<int, int>
+          {
+            counted_t const copy{std::forward<decltype(value)>(value)};
+            return copy.copies * 10 + copy.moves;
+          }
+        )};
+        constexpr_test(copies == 10, "and_then && did not copy a const value");
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move) the const source must stay intact
+        constexpr_test(not source->moved_from, "and_then && changed a const value");
+        }
+        {
+        expected<counted_t const, int> source{in_place};
+        expected<int, int> const copies{std::move(source).transform(
+          [](auto && value) -> int
+          {
+            counted_t const copy{std::forward<decltype(value)>(value)};
+            return copy.copies * 10 + copy.moves;
+          }
+        )};
+        constexpr_test(copies == 10, "transform && did not copy a const value");
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move) the const source must stay intact
+        constexpr_test(not source->moved_from, "transform && changed a const value");
+        }
+        {
+        expected<counted_t const, int> source{in_place};
+        expected<counted_t const, int> const kept{
+          std::move(source).or_else([](int) { return expected<counted_t const, int>{unexpect, 1}; })
+        };
+        constexpr_test(kept->copies == 1 and kept->moves == 0, "or_else && did not copy a const value");
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move) the const source must stay intact
+        constexpr_test(not source->moved_from, "or_else && changed a const value");
+        }
+        {
+        expected<counted_t const, int> source{in_place};
+        expected<counted_t const, long> const kept{
+          std::move(source).transform_error([](int error) { return static_cast<long>(error); })
+        };
+        constexpr_test(kept->copies == 1 and kept->moves == 0, "transform_error && did not copy a const value");
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move) the const source must stay intact
+        constexpr_test(not source->moved_from, "transform_error && changed a const value");
+        }
+        {
+        expected<counted_t const, int> source{in_place};
+        expected<counted_t, long> const converted{std::move(source)};
+        constexpr_test(
+          converted->copies == 1 and converted->moves == 0, "the converting constructor && did not copy a const value"
+        );
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move) the const source must stay intact
+        constexpr_test(not source->moved_from, "the converting constructor && changed a const value");
+        }
+        {
         expected<counted_t, int> source{in_place};
         expected<counted_t, int> const moved{std::move(source)};
         constexpr_test(moved->copies == 0 and moved->moves == 1, "the move constructor did not move a value");
