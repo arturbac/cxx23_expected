@@ -2031,20 +2031,8 @@ static void do_test(test_result & result)
     result |= run_consteval_test<error_type_list>(fn_tmpl);
     result |= run_constexpr_test<error_type_list>(fn_tmpl);
   };
-  // If the original std::expected<T, E> object does not have a value (i.e., it holds an error), invoking
-  // transform_error on it will apply the provided transformation function to the error. This transformation function
-  // takes the current error as input and returns a new value which could either be of a different error type or a
-  // valid value type for the std::expected.
-  //
-  // The return type of the transform_error function is another std::expected object. The exact nature of this object
-  // (whether it holds a value or an error) depends on what the transformation function returns:
-  //
-  //     If the transformation function returns a type that is compatible with the expected's value type (T), then the
-  //     resulting std::expected from transform_error will contain a value. If the transformation function returns a
-  //     type compatible with a new error type, the resulting std::expected will contain an error of this new type.
-  //
-  // Therefore, transform_error allows the error to be transformed into either a new error type or potentially into a
-  // valid value, depending on the transformation logic implemented in the function passed to transform_error.
+  // transform_error keeps a value and makes the error of the result from the error by the function: the result has
+  // a value only when the source has one
   "expected transform_error"_test = [&]
   {
     auto fn_tmpl
