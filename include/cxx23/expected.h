@@ -122,14 +122,16 @@ public:
     }
 
   template<typename... Args>
-    requires std::constructible_from<E, Args...>
-  constexpr explicit unexpected(std::in_place_t, Args &&... args) noexcept(std::is_nothrow_constructible_v<error_type, Args...>) :
+    requires concepts::constructible<E, Args...>
+  constexpr explicit unexpected(
+    std::in_place_t, Args &&... args
+  ) noexcept(std::is_nothrow_constructible_v<error_type, Args...>) :
       error_(std::forward<Args>(args)...)
     {
     }
 
   template<typename U, typename... Args>
-    requires std::constructible_from<E, std::initializer_list<U> &, Args...>
+    requires concepts::constructible<E, std::initializer_list<U> &, Args...>
   constexpr explicit unexpected(std::in_place_t, std::initializer_list<U> il, Args &&... args) :
       error_(il, std::forward<Args>(args)...)
     {

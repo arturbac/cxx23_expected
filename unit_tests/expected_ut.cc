@@ -400,6 +400,9 @@ static_assert(
   std::is_constructible_v<expected<void, throwing_destructor_t>, unexpected<throwing_destructor_t> const &>
 );
 static_assert(std::is_constructible_v<expected<void, throwing_destructor_t>, unexpected<throwing_destructor_t>>);
+static_assert(concepts::unexpected_error_constr<throwing_destructor_t, throwing_destructor_t const &>);
+static_assert(std::is_constructible_v<unexpected<throwing_destructor_t>, throwing_destructor_t const &>);
+static_assert(std::is_constructible_v<unexpected<throwing_destructor_t>, std::in_place_t, throwing_destructor_t>);
   }  // namespace concepts_test
 
 namespace relocation_test
