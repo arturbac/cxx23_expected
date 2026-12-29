@@ -871,6 +871,19 @@ static void do_test(test_result & result)
         constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
+        {
+        expected_type const sr{unexpect, error_type{4}};
+        expected_type const ex{sr};
+        constexpr_test(not ex.has_value(), "copy of an error: no error");
+        constexpr_test(ex.error() == error_type{4}, "copy of an error: another error");
+        constexpr_test(sr.error() == error_type{4}, "the copy changed its source");
+        }
+        {
+        expected_type sr{unexpect, error_type{4}};
+        expected_type const ex{std::move(sr)};
+        constexpr_test(not ex.has_value(), "move of an error: no error");
+        constexpr_test(ex.error() == error_type{4}, "move of an error: another error");
+        }
       return test_result{test_result::succeed};
     };
     result |= run_consteval_test_dual<value_type_non_void_list, error_type_list>(fn_tmpl);
@@ -1094,6 +1107,19 @@ static void do_test(test_result & result)
         expected_type ex{std::move(ue)};
         constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
+        }
+        {
+        expected_type const sr{unexpect, error_type{4}};
+        expected_type const ex{sr};
+        constexpr_test(not ex.has_value(), "copy of an error: no error");
+        constexpr_test(ex.error() == error_type{4}, "copy of an error: another error");
+        constexpr_test(sr.error() == error_type{4}, "the copy changed its source");
+        }
+        {
+        expected_type sr{unexpect, error_type{4}};
+        expected_type const ex{std::move(sr)};
+        constexpr_test(not ex.has_value(), "move of an error: no error");
+        constexpr_test(ex.error() == error_type{4}, "move of an error: another error");
         }
       return test_result{test_result::succeed};
     };
