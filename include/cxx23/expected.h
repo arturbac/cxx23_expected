@@ -929,7 +929,9 @@ public:
     return false;
     }
 
-  friend constexpr void swap(expected & lhs, expected & rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
+  friend constexpr void swap(expected & lhs, expected & rhs) noexcept(noexcept(lhs.swap(rhs)))
+    requires concepts::swap_constraints<T, E>
+    { lhs.swap(rhs); }
   };
 
 template<typename T, typename E>
@@ -1327,7 +1329,9 @@ public:
     return false;
     }
 
-  friend constexpr void swap(expected & lhs, expected & rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
+  friend constexpr void swap(expected & lhs, expected & rhs) noexcept(noexcept(lhs.swap(rhs)))
+    requires concepts::swap_constraints<void, E>
+    { lhs.swap(rhs); }
   };
 
 ///\brief expected relocates by copying the memory when its value and its error do; one declaration also covers

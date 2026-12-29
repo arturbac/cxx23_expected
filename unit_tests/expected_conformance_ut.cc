@@ -106,6 +106,18 @@ struct move_fails_t
   ~move_fails_t() = default;
   };
 
+// Moves, but takes no assignment, so std::swap does not take it either.
+struct no_assignment_t
+  {
+  no_assignment_t() = default;
+
+  no_assignment_t(no_assignment_t const &) = delete;
+  no_assignment_t(no_assignment_t &&) = default;
+  auto operator=(no_assignment_t const &) -> no_assignment_t & = delete;
+  auto operator=(no_assignment_t &&) -> no_assignment_t & = delete;
+  ~no_assignment_t() = default;
+  };
+
 // The construction from a number does not fail, the assignment does.
 struct assignment_fails_t
   {
@@ -200,6 +212,7 @@ using expected_conformance::every_move_may_fail_t;
 using expected_conformance::from_list_t;
 using expected_conformance::move_fails_t;
 using expected_conformance::move_only_t;
+using expected_conformance::no_assignment_t;
 using expected_conformance::only_from_number_t;
 using expected_conformance::own_swap_t;
 using expected_conformance::relocated_t;
@@ -229,6 +242,14 @@ static_assert(
     return result.error() == 2;
   }()
 );
+
+// The question whether expected swaps has an answer and not an error of the compiler.
+static_assert(std::is_swappable_v<expected<int, int>>);
+static_assert(std::is_swappable_v<expected<void, int>>);
+static_assert(not std::is_swappable_v<expected<no_assignment_t, int>>);
+static_assert(not std::is_swappable_v<expected<int, no_assignment_t>>);
+static_assert(not std::is_swappable_v<expected<void, no_assignment_t>>);
+static_assert(not std::is_swappable_v<expected<every_move_may_fail_t, every_move_may_fail_t>>);
 
 // Relocation does not change what may throw.
 static_assert(std::is_nothrow_swappable_v<expected<relocated_t, relocated_t>>);
