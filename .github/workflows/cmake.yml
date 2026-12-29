@@ -29,6 +29,7 @@ jobs:
           - { compiler: clang, version: 23, gcc: 16, preset: clang-23-release-static }
           - { compiler: gcc, version: 15, gcc: 15, preset: gcc-15-release }
           - { compiler: gcc, version: 16, gcc: 16, preset: gcc-16-release }
+          - { compiler: gcc, version: 16, gcc: 16, preset: gcc-16-release-static }
     defaults:
       run:
         shell: bash

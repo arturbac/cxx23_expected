@@ -1342,7 +1342,7 @@ static void do_test(test_result & result)
       {
       // the exception the test expects; its text is checked
       ut::expect(std::string_view{exception.what()} == std::string_view{"access to expected value without value"})
-        << "what()" << exception.what();
+        << "what() returned: " << exception.what();
       }
   };
 

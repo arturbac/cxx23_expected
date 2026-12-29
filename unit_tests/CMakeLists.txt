@@ -199,7 +199,8 @@ add_dependencies(unit_tests cxx23_expected_headers_alone)
 # The static library (option CXX23_EXPECTED_STATIC) has, with the Itanium ABI (clang, gcc), the only definition of the
 # vtable and the typeinfo of bad_expected_access<void>; a translation unit of a user that throws and catches
 # bad_expected_access<E> has only references to them. Header-only: every such translation unit has a weak copy. The
-# MSVC ABI has no key function and keeps the vftable and the RTTI in the translation unit, so the test is not for MSVC.
+# MSVC ABI has no key function and keeps the vftable, the RTTI and the deleting destructor in the translation unit, so
+# the test is not for MSVC.
 add_library(cxx23_expected_vtable_user OBJECT compile_pass/expected_vtable_user.cc)
 target_link_libraries(cxx23_expected_vtable_user PRIVATE cxx23_expected::cxx23_expected)
 target_compile_options(cxx23_expected_vtable_user PRIVATE ${CXX23_EXPECTED_COMPILE_OPTIONS})
@@ -223,9 +224,10 @@ if(CXX23_EXPECTED_STATIC)
   endif()
 endif()
 
-# cmake --install installs only the library: ut-ext of the unit tests stays out
+# cmake --install installs only the library: ut-ext of the unit tests stays out. The build directory of cxx23_expected,
+# not of the top project: in a parent project the installation of the parent is not part of this test.
 add_test(
   NAME expected_install
   COMMAND
-    ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DPREFIX=${CMAKE_CURRENT_BINARY_DIR}/install_test
-    -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_install.cmake)
+    ${CMAKE_COMMAND} -DBUILD_DIR=${cxx23_expected_BINARY_DIR} -DPREFIX=${CMAKE_CURRENT_BINARY_DIR}/install_test
+    -DCONFIG=$<CONFIG> -DSTATIC=${CXX23_EXPECTED_STATIC} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_install.cmake)

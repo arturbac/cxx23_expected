@@ -43,7 +43,8 @@ endif()
 
 # OFF: header-only. ON: a static library with one definition of what() and the destructor of bad_expected_access<void>
 # instead of weak copies in every translation unit that uses them; with the Itanium ABI (clang, gcc) also of its vtable
-# and typeinfo, with the MSVC ABI (cl, clang-cl) the vftable and the RTTI stay in the translation units.
+# and typeinfo, with the MSVC ABI (cl, clang-cl) the vftable, the RTTI and the deleting destructor stay in the
+# translation units.
 option(
   CXX23_EXPECTED_STATIC
   "build cxx23_expected as a static library"

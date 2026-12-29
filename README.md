@@ -46,8 +46,8 @@ The library is header-only by default. With the option `CXX23_EXPECTED_STATIC=ON
 independent code, so it can go into a shared library too): `what()` and the destructor of `bad_expected_access<void>`
 have one definition in the library instead of a weak copy in every translation unit that uses them. With clang and gcc
 (Itanium ABI) the vtable and the typeinfo go with them into the library, which leaves no copy of them in the object
-files of the users. With cl and clang-cl (MSVC ABI) the vftable and the RTTI stay in every translation unit that uses
-them, as that ABI has no key function. The behaviour at run time is the same. The
+files of the users. With cl and clang-cl (MSVC ABI) the vftable, the RTTI and the deleting destructor stay in every
+translation unit that uses them, as that ABI has no key function. The behaviour at run time is the same. The
 target defines `CXX23_EXPECTED_STATIC_LIBRARY` for every translation unit that links it; all translation units of a
 program have to see the header the same way, so the header-only form and the static library are not mixed in one
 program. The installed package of the static library holds a library for one architecture; `find_package` checks only

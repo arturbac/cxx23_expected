@@ -133,6 +133,13 @@
       }
     },
     {
+      "name": "gcc-16-release-static",
+      "inherits": "gcc-16-release",
+      "cacheVariables": {
+        "CXX23_EXPECTED_STATIC": "ON"
+      }
+    },
+    {
       "name": "clangcl-release",
       "inherits": "cfg-common",
       "generator": "Visual Studio 17 2022",
@@ -176,6 +183,10 @@
     {
       "name": "gcc-16-release",
       "configurePreset": "gcc-16-release"
+    },
+    {
+      "name": "gcc-16-release-static",
+      "configurePreset": "gcc-16-release-static"
     }
   ],
   "testPresets": [
@@ -259,6 +270,17 @@
     {
       "name": "gcc-16-release",
       "configurePreset": "gcc-16-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "gcc-16-release-static",
+      "configurePreset": "gcc-16-release-static",
       "output": {
         "outputOnFailure": true
       },
@@ -402,6 +424,23 @@
         {
           "type": "test",
           "name": "gcc-16-release"
+        }
+      ]
+    },
+    {
+      "name": "gcc-16-release-static",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "gcc-16-release-static"
+        },
+        {
+          "type": "build",
+          "name": "gcc-16-release-static"
+        },
+        {
+          "type": "test",
+          "name": "gcc-16-release-static"
         }
       ]
     }

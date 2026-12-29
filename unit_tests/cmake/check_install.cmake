@@ -1,6 +1,7 @@
-# Installs the build into a directory of the build and checks that the installation has the library and no file of
-# ut-ext: the unit tests take ut-ext with EXCLUDE_FROM_ALL, so cmake --install leaves it out.
-# -DBUILD_DIR=<build directory> -DPREFIX=<directory for the installation> [-DCONFIG=<configuration>]
+# Installs the build into a directory of the build and checks that the installation has the header, the files of the
+# CMake package, with STATIC the archive of the library, and no file of ut-ext: the unit tests take ut-ext with
+# EXCLUDE_FROM_ALL, so cmake --install leaves it out.
+# -DBUILD_DIR=<build directory> -DPREFIX=<directory for the installation> [-DCONFIG=<configuration>] [-DSTATIC=ON|OFF]
 foreach(variable BUILD_DIR PREFIX)
   # an empty value is refused too: file(REMOVE_RECURSE) below needs the directory of the installation
   if("${${variable}}" STREQUAL "")
@@ -29,6 +30,21 @@ endif()
 
 if(NOT EXISTS ${PREFIX}/include/cxx23/expected.h)
   message(FATAL_ERROR "check_install.cmake: include/cxx23/expected.h is not installed\n${install_output}")
+endif()
+
+# the directory of the libraries depends on the platform (lib, lib64): the pattern lib*
+foreach(package_file cxx23_expectedConfig.cmake cxx23_expectedConfigVersion.cmake cxx23_expectedTargets.cmake)
+  file(GLOB matches ${PREFIX}/lib*/cmake/cxx23_expected/${package_file})
+  if(NOT matches)
+    message(FATAL_ERROR "check_install.cmake: ${package_file} of the CMake package is not installed\n${install_output}")
+  endif()
+endforeach()
+if(STATIC)
+  # libcxx23_expected.a with gcc and clang, cxx23_expected.lib with cl and clang-cl
+  file(GLOB archives ${PREFIX}/lib*/libcxx23_expected.a ${PREFIX}/lib*/cxx23_expected.lib)
+  if(NOT archives)
+    message(FATAL_ERROR "check_install.cmake: the archive of the library is not installed\n${install_output}")
+  endif()
 endif()
 
 file(
