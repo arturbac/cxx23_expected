@@ -136,6 +136,22 @@ struct move_fails_t
   ~move_fails_t() = default;
   };
 
+// The copy never fails, every move does.
+struct copy_is_safe_t
+  {
+  int value;
+
+  explicit copy_is_safe_t(int number) noexcept : value{number} {}
+
+  copy_is_safe_t(copy_is_safe_t const & other) noexcept = default;
+
+  copy_is_safe_t(copy_is_safe_t && other) noexcept(false) : value{other.value} { fail_when(true); }
+
+  auto operator=(copy_is_safe_t const &) -> copy_is_safe_t & = delete;
+  auto operator=(copy_is_safe_t &&) -> copy_is_safe_t & = delete;
+  ~copy_is_safe_t() = default;
+  };
+
 // Moves, but takes no assignment, so std::swap does not take it either.
 struct no_assignment_t
   {
@@ -251,6 +267,7 @@ using expected_conformance::assignment_fails_t;
 using expected_conformance::constant_move_may_fail_t;
 using expected_conformance::construction_fails_t;
 using expected_conformance::copy_fails_t;
+using expected_conformance::copy_is_safe_t;
 using expected_conformance::counted_t;
 using expected_conformance::every_move_may_fail_t;
 using expected_conformance::from_list_t;
@@ -451,6 +468,18 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
         expect(living == 1_i) << "living values after the exception" << living;
         }
       expect(living == 0_i) << "living values" << living;
+    };
+
+    "an assignment of an error copies a const value out of the way"_test = []
+    {
+      expected<copy_is_safe_t const, move_fails_t> target{std::in_place, 5};
+      unexpected<move_fails_t> source{std::in_place};
+      source.error().fails = true;
+      expect(throws<std::bad_alloc>([&target, &source] { target = std::move(source); })) << "no exception";
+      expect(fatal(target.has_value())) << "the value is lost";
+      expect(target->value == 5_i) << "value" << target->value;
+      target = unexpected<move_fails_t>{std::in_place};
+      expect(not target.has_value()) << "no error";
     };
 
     "assignment of an error that fails"_test = []

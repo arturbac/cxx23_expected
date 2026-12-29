@@ -470,7 +470,9 @@ public:
     }
 
 private:
-  template<typename ET, typename EU, typename A>
+  // old_type is the declared type of the old object: a const value is kept without const, but it is copied out of the
+  // way and back, as the constraints of the assignment ask about the copy of a const value
+  template<typename old_type, typename ET, typename EU, typename A>
   static constexpr void
     reinit_expected(ET * new_value, EU * old_value, A && arg) noexcept(std::is_nothrow_constructible_v<ET, A>)
     {
@@ -487,7 +489,7 @@ private:
       }
     else
       {
-      static_assert(std::is_nothrow_move_constructible_v<EU>);
+      static_assert(std::is_nothrow_move_constructible_v<old_type>);
       // EU is never const: the value is kept without const (std::remove_cv_t<T>), so a const value is relocated too
       if constexpr(concepts::trivially_relocatable<EU>)
         {
@@ -499,7 +501,7 @@ private:
           return;
           }
         }
-      detail::revert_if_except_t<false, EU> obj(std::move(*old_value));
+      detail::revert_if_except_t<false, old_type> obj(std::move(*old_value));
       obj.destroy_source(old_value);
       std::construct_at(new_value, std::forward<A>(arg));
       obj.release();
@@ -516,7 +518,7 @@ private:
       value_ = std::forward<other_value_type>(v);
     else
       {
-      reinit_expected(std::addressof(value_), std::addressof(error_), std::forward<other_value_type>(v));
+      reinit_expected<error_type>(std::addressof(value_), std::addressof(error_), std::forward<other_value_type>(v));
       has_value_ = true;
       }
     }
@@ -529,7 +531,7 @@ private:
     {
     if(has_value_)
       {
-      reinit_expected(std::addressof(error_), std::addressof(value_), std::forward<other_error_type>(v));
+      reinit_expected<value_type>(std::addressof(error_), std::addressof(value_), std::forward<other_error_type>(v));
       has_value_ = false;
       }
     else

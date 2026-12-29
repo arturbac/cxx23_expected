@@ -7,6 +7,7 @@
 #include <cxx23/detail/revert_address_t.h>
 #include <memory>
 #include <new>
+#include <type_traits>
 #include <utility>
 
 namespace cxx23::detail
@@ -27,7 +28,7 @@ struct revert_if_except_t : revert_address_t<use_noexcept, T>
   auto operator=(revert_if_except_t &&) -> revert_if_except_t & = delete;
 
   /// Destroys the object the value was moved from; from now on the destructor builds it again at the same address.
-  constexpr void destroy_source(T * source) noexcept
+  constexpr void destroy_source(std::remove_cv_t<T> * source) noexcept
     {
     if constexpr(not use_noexcept)
       this->release_address = std::launder(source);  // the address of the storage, it outlives the object
