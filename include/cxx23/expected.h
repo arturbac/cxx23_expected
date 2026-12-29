@@ -399,7 +399,8 @@ public:
       std::construct_at(std::addressof(error_), std::forward<G>(rh.error()));
     }
 
-  template<typename U = T>
+  // without const, as in C++26: a braced value of a const T is moved and a move-only const T is built from braces
+  template<typename U = std::remove_cv_t<T>>
     requires concepts::expected_value_constr<T, E, U>
   constexpr explicit(not std::is_convertible_v<U, T>) expected(
     U && v
@@ -590,7 +591,8 @@ public:
     return *this;
     }
 
-  template<typename Up = value_type>
+  // without const, as in C++26: a braced value of a const T is moved
+  template<typename Up = std::remove_cv_t<value_type>>
   constexpr auto operator=(Up && v) -> expected &
     requires(
       not std::is_same_v<expected, std::remove_cvref_t<Up>> and not concepts::is_unexpected<std::remove_cvref_t<Up>>

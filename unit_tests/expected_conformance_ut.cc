@@ -824,6 +824,13 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
       expect(not target.has_value()) << "no error";
     };
 
+    "a move-only const value is built from braces"_test = []
+    {
+      expected<std::unique_ptr<int> const, int> const from_braces({nullptr});
+      expect(fatal(from_braces.has_value())) << "no value";
+      expect(*from_braces == nullptr) << "another value";
+    };
+
     "an assignment of a value in place of an error builds a const value aside and copies it"_test = []
     {
       expected<built_may_fail_t const, move_fails_t> target{unexpect};
