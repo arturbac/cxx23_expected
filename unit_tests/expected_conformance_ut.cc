@@ -831,12 +831,38 @@ suite<"expected: construction and assignment"> const construction_suite{
       expect(text_t{std::in_place, 3U, 'A'}.value() == "AAA") << "two arguments";
       expect(expected<int, std::string>{unexpect, 3U, 'A'}.error() == "AAA") << "two arguments of the error";
       expect(expected<std::vector<int>, int>{std::in_place, {1, 2}}.value().size() == 2_ul) << "a list";
+      expect(expected<int, std::vector<int>>{unexpect, {1, 2, 3}}.error().size() == 3_ul) << "a list of the error";
+      expect(expected<void, std::vector<int>>{unexpect, {1, 2, 3}}.error().size() == 3_ul)
+        << "a list of the error without a value type";
     };
 
     "unexpected in place takes a constructor and not a list"_test = []
     {
       unexpected<std::string> const error{std::in_place, 3U, 'A'};
       expect(error.error() == "AAA") << error.error();
+    };
+
+    "unexpected in place takes a list"_test = []
+    {
+      unexpected<std::vector<int>> const error{std::in_place, {1, 2, 3}};
+      expect(error.error().size() == 3_ul) << "size" << error.error().size();
+    };
+
+    "assignment in the same state assigns and does not build"_test = []
+    {
+      expected<long, long> value{1};
+      value = 5;
+      expect(value.value() == 5_l) << "value" << value.value();
+      expected<own_swap_t, int> object{std::in_place, 1};
+      object = own_swap_t{2};
+      expect(object->value == 2_i) << "value of a class" << object->value;
+      expected<int, long> failed{unexpect, 1};
+      unexpected<int> const error{6};
+      failed = error;
+      expect(failed.error() == 6_l) << "error" << failed.error();
+      expected<void, long> nothing{unexpect, 1};
+      nothing = error;
+      expect(nothing.error() == 6_l) << "error without a value type" << nothing.error();
     };
 
     "conversion of another expected"_test = []
