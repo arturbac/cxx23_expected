@@ -111,6 +111,8 @@ if(MSVC)
     NAME expected_ignored
     COMMAND
       ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compile_fail_expected_ignored --config $<CONFIG>)
+  # one build at a time in the directory of the build, see add_compile_fail_test
+  set_tests_properties(expected_ignored PROPERTIES RESOURCE_LOCK build_directory)
   set_tests_properties(expected_ignored PROPERTIES PASS_REGULAR_EXPRESSION
                                                     "expected_ignored\\.cc\\(9[,)][^\n]*nodiscard.*expected_ignored\\.cc\\(10[,)][^\n]*nodiscard")
 else()
@@ -139,3 +141,47 @@ else()
         ${CMAKE_CURRENT_SOURCE_DIR}/compile_pass/expected_weak_vtables.cc)
   endif()
 endif()
+
+# A wrong use of the class has to stop the compilation with the text of its static_assert.
+function(add_compile_fail_test name text)
+  if(MSVC)
+    add_library(compile_fail_${name} OBJECT EXCLUDE_FROM_ALL compile_fail/${name}.cc)
+    target_include_directories(compile_fail_${name} PRIVATE ${PROJECT_SOURCE_DIR}/include)
+    target_compile_features(compile_fail_${name} PRIVATE cxx_std_23)
+    add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compile_fail_${name}
+                                  --config $<CONFIG>)
+    set_tests_properties(${name} PROPERTIES RESOURCE_LOCK build_directory)
+  else()
+    add_test(
+      NAME ${name}
+      COMMAND
+        ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
+        -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${name}.cc)
+  endif()
+  set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${text}")
+endfunction()
+
+add_compile_fail_test(expected_void_error_type "not a valid type for expected error type")
+add_compile_fail_test(expected_and_then_error_type
+                      "the function of and_then returns an expected with the same error type")
+add_compile_fail_test(expected_or_else_result_type "the function of or_else returns an expected")
+
+# Every header compiles alone: it includes everything that it uses. One source with one include per header.
+add_library(cxx23_expected_headers_alone OBJECT)
+foreach(header IN LISTS CXX23_EXPECTED_HEADERS)
+  string(
+    MAKE_C_IDENTIFIER
+    "${header}"
+    header_id)
+  set(header_source ${CMAKE_CURRENT_BINARY_DIR}/headers_alone/${header_id}.cc)
+  file(
+    CONFIGURE
+    OUTPUT
+    ${header_source}
+    CONTENT
+    "#include <${header}>\n")
+  target_sources(cxx23_expected_headers_alone PRIVATE ${header_source})
+endforeach()
+target_link_libraries(cxx23_expected_headers_alone PRIVATE cxx23_expected::cxx23_expected)
+target_compile_options(cxx23_expected_headers_alone PRIVATE ${CXX23_EXPECTED_COMPILE_OPTIONS})
+add_dependencies(unit_tests cxx23_expected_headers_alone)

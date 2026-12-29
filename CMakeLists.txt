@@ -49,6 +49,58 @@ add_library(
 target_compile_features(cxx23_expected INTERFACE cxx_std_23)
 # gcc warns about every attribute of clang in the header
 target_compile_options(cxx23_expected INTERFACE $<$<CXX_COMPILER_ID:GNU>:-Wno-attributes=clang::>)
+# relative to include/; the tests compile every header alone
+set(CXX23_EXPECTED_HEADERS
+    cxx23/expected.h
+    cxx23/expected_fwd.h
+    cxx23/concepts/both_trivially_copy_constructible.h
+    cxx23/concepts/both_trivially_destructible.h
+    cxx23/concepts/both_trivially_move_constructible.h
+    cxx23/concepts/constructible.h
+    cxx23/concepts/converts_from_expected.h
+    cxx23/concepts/equal_as_bool.h
+    cxx23/concepts/error_operand.h
+    cxx23/concepts/expected_constraint.h
+    cxx23/concepts/expected_conv_constr.h
+    cxx23/concepts/expected_copy_assign.h
+    cxx23/concepts/expected_copy_conv_constr.h
+    cxx23/concepts/expected_default_constr.h
+    cxx23/concepts/expected_equal_as_bool.h
+    cxx23/concepts/expected_move_assign.h
+    cxx23/concepts/expected_move_conv_constr.h
+    cxx23/concepts/expected_unexpected_assign.h
+    cxx23/concepts/expected_value_assign.h
+    cxx23/concepts/expected_value_constr.h
+    cxx23/concepts/explicit_trivially_relocatable.h
+    cxx23/concepts/is_expected.h
+    cxx23/concepts/is_unexpected.h
+    cxx23/concepts/not_expected.h
+    cxx23/concepts/not_same_as.h
+    cxx23/concepts/nothrow_constructible_from.h
+    cxx23/concepts/or_default.h
+    cxx23/concepts/swap_constraints.h
+    cxx23/concepts/trivially_relocatable.h
+    cxx23/concepts/unexpected_constraint.h
+    cxx23/concepts/unexpected_error_constr.h
+    cxx23/concepts/value_equal_as_bool.h
+    cxx23/concepts/value_operand.h
+    cxx23/concepts/void_expected_copy_assign.h
+    cxx23/concepts/void_expected_copy_conv_constr.h
+    cxx23/concepts/void_expected_equal_as_bool.h
+    cxx23/concepts/void_expected_move_assign.h
+    cxx23/concepts/void_expected_move_conv_constr.h
+    cxx23/concepts/void_expected_unexpected_assign.h
+    cxx23/detail/error_from_invoke_t.h
+    cxx23/detail/expected_from_invoke_t.h
+    cxx23/detail/relocate_by_memcpy.h
+    cxx23/detail/relocation_guard_t.h
+    cxx23/detail/revert_address_t.h
+    cxx23/detail/revert_if_except_t.h
+    cxx23/detail/value_from_invoke_t.h)
+list(
+  TRANSFORM CXX23_EXPECTED_HEADERS
+  PREPEND ${PROJECT_SOURCE_DIR}/include/
+  OUTPUT_VARIABLE cxx23_expected_header_paths)
 target_sources(
   cxx23_expected
   INTERFACE FILE_SET
@@ -56,7 +108,7 @@ target_sources(
             BASE_DIRS
             ${PROJECT_SOURCE_DIR}/include
             FILES
-            ${PROJECT_SOURCE_DIR}/include/cxx23/expected.h)
+            ${cxx23_expected_header_paths})
 
 install(
   TARGETS cxx23_expected

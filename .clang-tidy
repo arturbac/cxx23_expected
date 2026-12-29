@@ -1,4 +1,6 @@
-Checks: 'clang-diagnostic-*,clang-analyzer-*,cppcoreguidelines-*,modernize-*,bugprone-*,readability-identifier-naming,-modernize-use-trailing-return-type,misc-const-correctness'
+# expected keeps its value and error in a union by design, so every access to them is an access to a union member;
+# cppcoreguidelines-pro-type-union-access would report each of them without telling anything new
+Checks: 'clang-diagnostic-*,clang-analyzer-*,cppcoreguidelines-*,modernize-*,bugprone-*,readability-identifier-naming,-modernize-use-trailing-return-type,misc-const-correctness,-cppcoreguidelines-pro-type-union-access'
 CheckOptions:
   # General Naming Convention: lower_case
   - key: readability-identifier-naming.NamespaceCase
@@ -15,13 +17,16 @@ CheckOptions:
     value: 'lower_case'
   - key: readability-identifier-naming.PrivateMemberCase
     value: 'lower_case'
+  # the options of private and protected members replace MemberSuffix, so they carry the suffix themselves; public
+  # members have none, because simple structures with public fields have no suffix
+  - key: readability-identifier-naming.PrivateMemberSuffix
+    value: '_'
   - key: readability-identifier-naming.ProtectedMemberCase
     value: 'lower_case'
+  - key: readability-identifier-naming.ProtectedMemberSuffix
+    value: '_'
   - key: readability-identifier-naming.ConstantCase
     value: 'lower_case'
-  # Member variables should end with '_'
-  - key: readability-identifier-naming.MemberSuffix
-    value: '_'
   # Macros should be UPPER_CASE
   - key: readability-identifier-naming.MacroDefinitionCase
     value: 'UPPER_CASE'

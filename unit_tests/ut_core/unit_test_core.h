@@ -6,6 +6,7 @@
 #include <utility>
 #include <cassert>
 #include <source_location>
+#include <string_view>
 #include <iostream>
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -24,8 +25,8 @@ struct test_result
   {
   enum struct value_type : uint8_t
     {
-    succeed,
-    failed
+    failed,
+    succeed
     };
   using enum value_type;
   value_type value_{};
@@ -40,18 +41,16 @@ struct test_result
 
   constexpr test_result & operator|=(test_result rh) noexcept
     {
-    value_ = value_ == failed || rh.value_ == failed ? failed : succeed;
+    value_ = value_ == failed or rh.value_ == failed ? failed : succeed;
     return *this;
     }
 
   constexpr test_result operator|(test_result rh) noexcept
-    {
-    return test_result{value_ == failed || rh.value_ == failed ? failed : succeed};
-    }
+    { return test_result{value_ == failed or rh.value_ == failed ? failed : succeed}; }
   };
 
 template<typename T, typename... U>
-concept is_any_of = (std::same_as<T, U> || ...);
+concept is_any_of = (std::same_as<T, U> or ...);
 
 template<typename test_result_type>
 concept compatibile_test_result = is_any_of<test_result_type, bool, test_result>;
@@ -62,7 +61,7 @@ constexpr test_result
   {
   if(std::is_constant_evaluated())
     {
-    if(!expression)
+    if(not expression)
       throw;
     return test_result{expression};
     }
@@ -82,6 +81,26 @@ constexpr test_result
     }
   }
 
+///\brief the same check; at runtime a failure prints the message, in constant evaluation it stops the compilation
+template<compatibile_test_result test_result_type>
+constexpr auto constexpr_test(
+  test_result_type expression,
+  std::string_view const message,
+  source_location const location = source_location::current()
+) -> test_result
+  {
+  if consteval
+    {
+    if(not expression)
+      throw;
+    }
+  else
+    {
+    boost::ut::expect(static_cast<bool>(expression), location) << message;
+    }
+  return test_result{expression};
+  }
+
 template<typename except, typename test_type>
 test_result require_throw(test_type const & test) noexcept
   {
@@ -91,7 +110,7 @@ test_result require_throw(test_type const & test) noexcept
     }
   catch(except const &)
     {
-    return test_result{};
+    return test_result{test_result::succeed};
     }
   catch(...)
     {
@@ -109,7 +128,7 @@ test_result require_throw(test_type const & test) noexcept
     }
   catch(...)
     {
-    return test_result{};
+    return test_result{test_result::succeed};
     }
   return test_result{false};
   }
@@ -177,7 +196,7 @@ namespace detail
       using next_test = typename templ_list::next_elem;
       using ptr_type = test_type const *;
       test_result res = test(ptr_type{});
-      if constexpr(!std::is_same_v<void, next_test>)
+      if constexpr(not std::is_same_v<void, next_test>)
         res |= test_invoke<next_test>::do_run(test);
       return res;
       }
@@ -203,7 +222,7 @@ consteval test_result
   // problem at all
   return constexpr_test(detail::test_invoke<templ_list>::consteval_run(test), location);
 #else
-  return test_result{};
+  return test_result{test_result::succeed};
 #endif
   }
 
@@ -214,7 +233,7 @@ consteval test_result test()
   auto test_fn = [&counter]<typename value_type>(value_type const *) -> test_result
   {
     counter++;
-    return test_result{};
+    return test_result{test_result::succeed};
   };
 
   auto res = run_constexpr_test<traits_test_list>(test_fn);
@@ -247,7 +266,7 @@ namespace detail
       using next_test = typename templ_list::next_elem;
 
       test_result res = do_run_sec<test_type>(test);
-      if constexpr(!std::is_same_v<void, next_test>)
+      if constexpr(not std::is_same_v<void, next_test>)
         res |= test_invoke_dual<next_test, templ_list2>::do_run(test);
       return res;
       }
@@ -261,7 +280,7 @@ namespace detail
       using ptr_type1 = test_type1 const *;
       using ptr_type2 = test_type2 const *;
       test_result res = test(ptr_type1{}, ptr_type2{});
-      if constexpr(!std::is_same_v<void, next_test>)
+      if constexpr(not std::is_same_v<void, next_test>)
         res |= test_invoke_dual<templ_list, next_test>::template do_run_sec<test_type1>(test);
       return res;
       }
@@ -286,7 +305,7 @@ consteval test_result
   // problem at all
   return constexpr_test(detail::test_invoke_dual<templ_list, templ_list2>::consteval_run(test), location);
 #else
-  return test_result{};
+  return test_result{test_result::succeed};
 #endif
   }
 
@@ -299,7 +318,7 @@ consteval test_result test_dual()
     = [&counter]<typename value_type, typename value_type2>(value_type const *, value_type2 const *) -> test_result
   {
     counter++;
-    return test_result{};
+    return test_result{test_result::succeed};
   };
 
   auto res = run_constexpr_test_dual<traits_test_list, traits_test_list2>(test_fn);
@@ -413,10 +432,10 @@ struct [[clang::trivial_abi]] non_trivial_ptr
 
   constexpr bool operator==(non_trivial_ptr const & r) const noexcept
     {
-    if(value_ != nullptr && r.value_ != nullptr)
+    if(value_ != nullptr and r.value_ != nullptr)
       return *value_ == *r.value_;
 
-    return value_ == nullptr && r.value_ == nullptr;
+    return value_ == nullptr and r.value_ == nullptr;
     }
 
   constexpr bool operator==(int r) const noexcept
@@ -457,86 +476,5 @@ struct non_trivial_ptr_except
   constexpr void swap(non_trivial_ptr_except & r) { std::swap(obj, r.obj); }
   };
 
-struct non_trivial_ptr_except_copy
-  {
-  non_trivial_ptr obj;
-  constexpr non_trivial_ptr_except_copy() noexcept(false) = default;
-
-  constexpr non_trivial_ptr_except_copy(int value) noexcept(false) : obj{value} {}
-
-  constexpr non_trivial_ptr_except_copy(non_trivial_ptr_except_copy const & r) noexcept(false) = default;
-  constexpr non_trivial_ptr_except_copy & operator=(non_trivial_ptr_except_copy const & r) noexcept(false) = default;
-  constexpr ~non_trivial_ptr_except_copy() = default;
-
-  constexpr non_trivial_ptr_except_copy & operator++() noexcept [[clang::lifetimebound]]
-    {
-    ++obj;
-    return *this;
-    }
-
-  constexpr bool operator==(non_trivial_ptr_except_copy const &) const noexcept = default;
-  };
-
-// for testing strong exception guarantee
-template<typename Super, int throw_at_value>
-struct non_trivial_throwing_tmpl : public Super
-  {
-  using super_type = Super;
-  constexpr non_trivial_throwing_tmpl() noexcept(std::is_nothrow_default_constructible_v<super_type>) = default;
-
-  constexpr non_trivial_throwing_tmpl(int value) noexcept(std::is_nothrow_constructible_v<super_type, int>) :
-      super_type{value}
-    {
-    }
-
-  constexpr non_trivial_throwing_tmpl(non_trivial_throwing_tmpl const & r) : super_type{r}
-    {
-    if constexpr(not noexcept(super_type{r}))
-      if(operator==(throw_at_value))
-        throw std::runtime_error{""};
-    }
-
-  constexpr non_trivial_throwing_tmpl(non_trivial_throwing_tmpl && r) noexcept(noexcept(super_type{std::move(r)})) :
-      super_type{std::move(r)}
-    {
-    if constexpr(not noexcept(super_type{std::move(r)}))
-      if(operator==(throw_at_value))
-        throw std::runtime_error{""};
-    }
-
-  using super_type::operator==;
-  using super_type::operator++;
-
-  void set_value(int value) { super_type::operator=(value); }
-
-  constexpr non_trivial_throwing_tmpl & operator=(non_trivial_throwing_tmpl const & r)
-    {
-    super_type::operator=(r);
-    if constexpr(not noexcept(super_type::operator=(r)))
-      if(operator==(throw_at_value))
-        throw std::runtime_error{""};
-    return *this;
-    }
-
-  constexpr non_trivial_throwing_tmpl & operator=(non_trivial_throwing_tmpl && r
-  ) noexcept(noexcept(super_type::operator=(std::move(r))))
-    {
-    super_type::operator=(r);
-    if constexpr(not noexcept(super_type::operator=(std::move(r))))
-      if(operator==(throw_at_value))
-        throw std::runtime_error{""};
-    return *this;
-    }
-
-  constexpr ~non_trivial_throwing_tmpl() = default;
-  };
-
-template<int throw_at_value>
-using non_trivial_throwing = non_trivial_throwing_tmpl<non_trivial_ptr_except, throw_at_value>;
-
-template<int throw_at_value>
-using non_trivial_throwing_copy = non_trivial_throwing_tmpl<non_trivial_ptr_except_copy, throw_at_value>;
-
 std::ostream & operator<<(std::ostream & stream [[clang::lifetimebound]], non_trivial_ptr const & v);
 std::ostream & operator<<(std::ostream & stream [[clang::lifetimebound]], non_trivial_ptr_except const & v);
-std::ostream & operator<<(std::ostream & stream [[clang::lifetimebound]], non_trivial_ptr_except_copy const & v);
