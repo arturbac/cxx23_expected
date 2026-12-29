@@ -939,6 +939,7 @@ template<typename T, typename E>
 class [[nodiscard, clang::trivial_abi]] expected<T, E>
   {
 public:
+  static_assert(concepts::unexpected_constraint<E>, "not a valid type for expected error type");
   using value_type = T;
   using error_type = E;
   using unexpected_type = unexpected<E>;

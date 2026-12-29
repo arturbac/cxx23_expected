@@ -111,6 +111,8 @@ if(MSVC)
     NAME expected_ignored
     COMMAND
       ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compile_fail_expected_ignored --config $<CONFIG>)
+  # one build at a time in the directory of the build, see add_compile_fail_test
+  set_tests_properties(expected_ignored PROPERTIES RESOURCE_LOCK build_directory)
   set_tests_properties(expected_ignored PROPERTIES PASS_REGULAR_EXPRESSION
                                                     "expected_ignored\\.cc\\(9[,)][^\n]*nodiscard.*expected_ignored\\.cc\\(10[,)][^\n]*nodiscard")
 else()
@@ -139,6 +141,27 @@ else()
         ${CMAKE_CURRENT_SOURCE_DIR}/compile_pass/expected_weak_vtables.cc)
   endif()
 endif()
+
+# A wrong use of the class has to stop the compilation with the text of its static_assert.
+function(add_compile_fail_test name text)
+  if(MSVC)
+    add_library(compile_fail_${name} OBJECT EXCLUDE_FROM_ALL compile_fail/${name}.cc)
+    target_include_directories(compile_fail_${name} PRIVATE ${PROJECT_SOURCE_DIR}/include)
+    target_compile_features(compile_fail_${name} PRIVATE cxx_std_23)
+    add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compile_fail_${name}
+                                  --config $<CONFIG>)
+    set_tests_properties(${name} PROPERTIES RESOURCE_LOCK build_directory)
+  else()
+    add_test(
+      NAME ${name}
+      COMMAND
+        ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
+        -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${name}.cc)
+  endif()
+  set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${text}")
+endfunction()
+
+add_compile_fail_test(expected_void_error_type "not a valid type for expected error type")
 
 # Every header compiles alone: it includes everything that it uses. One source with one include per header.
 add_library(cxx23_expected_headers_alone OBJECT)
