@@ -48,6 +48,12 @@ concept has_or_else = requires(X && x) {
   std::forward<X>(x).or_else(to_result_t<expected<typename std::remove_cvref_t<X>::value_type, long>>{});
 };
 
+template<typename X>
+concept has_transform_error = requires(X && x) { std::forward<X>(x).transform_error(to_number_t{}); };
+
+template<typename X>
+concept has_public_error_member = requires(X const & x) { x.error_; };
+
 // Not in an anonymous namespace: there the compiler reports the functions that only the traits use.
 namespace expected_conformance
   {
@@ -341,6 +347,19 @@ static_assert(not has_or_else<expected<move_only_t, int> const>);
 static_assert(not has_or_else<expected<move_only_t, int> &>);
 static_assert(has_or_else<expected<int, int> const>);
 static_assert(has_or_else<expected<void, move_only_t> const>);
+static_assert(has_transform_error<expected<move_only_t, int>>);
+static_assert(not has_transform_error<expected<move_only_t, int> const>);
+static_assert(not has_transform_error<expected<move_only_t, int> &>);
+static_assert(not has_transform_error<expected<move_only_t, int> const &>);
+static_assert(has_transform_error<expected<int, int> const>);
+static_assert(has_transform_error<expected<void, move_only_t> const>);
+
+// The error of the exception is reached only through error().
+static_assert(not has_public_error_member<cxx23::bad_expected_access<int>>);
+
+// A comparison with an error does not throw when the comparison of the errors does not.
+static_assert(noexcept(std::declval<number_t const &>() == std::declval<unexpected<int> const &>()));
+static_assert(noexcept(std::declval<nothing_t const &>() == std::declval<unexpected<int> const &>()));
 
 // Relocation does not change what may throw.
 static_assert(std::is_nothrow_swappable_v<expected<relocated_t, relocated_t>>);

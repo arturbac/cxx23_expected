@@ -198,8 +198,10 @@ class bad_expected_access : public bad_expected_access<void>
 public:
   using error_type = E;
 
+private:
   error_type error_;
 
+public:
   explicit bad_expected_access(E e) : error_(std::move(e)) {}
 
   [[nodiscard]]
@@ -868,24 +870,28 @@ public:
 
   template<typename F>
   constexpr auto transform_error(F && f) &
+    requires value_copy_constructible
     {
     return detail::transform_error(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform_error(F && f) const &
+    requires value_copy_constructible
     {
     return detail::transform_error(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform_error(F && f) &&
+    requires value_move_constructible
     {
     return detail::transform_error(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform_error(F && f) const &&
+    requires value_const_move_constructible
     {
     return detail::transform_error(std::move(*this), std::forward<F>(f));
     }
@@ -1027,7 +1033,7 @@ public:
     requires error_copy_constructible and (not error_trivially_copy_constructible)
       : has_value_(rh.has_value_)
     {
-    if(not has_value_) [[likely]]
+    if(not has_value_) [[unlikely]]
       std::construct_at(std::addressof(error_), rh.error_);
     }
 
@@ -1372,7 +1378,8 @@ public:
 
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
-  friend constexpr bool operator==(expected const & x, unexpected<E2> const & e)
+  friend constexpr bool
+    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(x.error() == e.error()))
     {
     if(not x.has_value())
       return x.error() == e.error();
