@@ -4,6 +4,7 @@
 #include <any>
 #include <concepts>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <new>
 #include <string>
@@ -233,6 +234,13 @@ static_assert(not std::is_copy_assignable_v<expected<move_only_t, int>>);
 static_assert(std::is_copy_assignable_v<unexpected<int>>);
 static_assert(std::is_move_assignable_v<unexpected<move_only_t>>);
 static_assert(not std::is_copy_assignable_v<unexpected<move_only_t>>);
+
+// The constructor from a list exists only when the error takes the list.
+static_assert(std::is_constructible_v<unexpected<std::vector<int>>, std::in_place_t, std::initializer_list<int>>);
+static_assert(not std::is_constructible_v<unexpected<int>, std::in_place_t, std::initializer_list<int>>);
+static_assert(
+  not std::is_constructible_v<unexpected<std::vector<int>>, std::in_place_t, std::initializer_list<move_only_t>>
+);
 
 static_assert(
   []

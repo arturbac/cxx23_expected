@@ -109,6 +109,7 @@ public:
     }
 
   template<typename U, typename... Args>
+    requires std::constructible_from<E, std::initializer_list<U> &, Args...>
   constexpr explicit unexpected(std::in_place_t, std::initializer_list<U> il, Args &&... args) :
       error_(il, std::forward<Args>(args)...)
     {
