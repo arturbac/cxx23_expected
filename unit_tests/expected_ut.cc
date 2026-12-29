@@ -955,6 +955,48 @@ static void do_test(test_result & result)
         constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
         }
+        {
+        expected_type const sr{value_type{2}};
+        expected_type ex{unexpect, error_type{3}};
+        ex = sr;
+        constexpr_test(ex.has_value(), "copy of a value over an error: no value");
+        constexpr_test(ex.value() == value_type{2}, "copy of a value over an error: another value");
+        }
+        {
+        expected_type const sr{unexpect, error_type{4}};
+        expected_type ex{value_type{2}};
+        ex = sr;
+        constexpr_test(not ex.has_value(), "copy of an error over a value: no error");
+        constexpr_test(ex.error() == error_type{4}, "copy of an error over a value: another error");
+        }
+        {
+        expected_type const sr{unexpect, error_type{4}};
+        expected_type ex{unexpect, error_type{3}};
+        ex = sr;
+        constexpr_test(not ex.has_value(), "copy of an error over an error: no error");
+        constexpr_test(ex.error() == error_type{4}, "copy of an error over an error: another error");
+        }
+        {
+        expected_type sr{value_type{2}};
+        expected_type ex{unexpect, error_type{3}};
+        ex = std::move(sr);
+        constexpr_test(ex.has_value(), "move of a value over an error: no value");
+        constexpr_test(ex.value() == value_type{2}, "move of a value over an error: another value");
+        }
+        {
+        expected_type sr{unexpect, error_type{4}};
+        expected_type ex{value_type{2}};
+        ex = std::move(sr);
+        constexpr_test(not ex.has_value(), "move of an error over a value: no error");
+        constexpr_test(ex.error() == error_type{4}, "move of an error over a value: another error");
+        }
+        {
+        expected_type sr{unexpect, error_type{4}};
+        expected_type ex{unexpect, error_type{3}};
+        ex = std::move(sr);
+        constexpr_test(not ex.has_value(), "move of an error over an error: no error");
+        constexpr_test(ex.error() == error_type{4}, "move of an error over an error: another error");
+        }
       return test_result{test_result::succeed};
     };
 
@@ -1124,6 +1166,34 @@ static void do_test(test_result & result)
         ex = ue;
         constexpr_test(not ex.has_value());
         constexpr_test(ex.error() == error_type{4});
+        }
+        {
+        expected_type const sr{unexpect, error_type{4}};
+        expected_type ex;
+        ex = sr;
+        constexpr_test(not ex.has_value(), "copy of an error over no error: no error");
+        constexpr_test(ex.error() == error_type{4}, "copy of an error over no error: another error");
+        }
+        {
+        expected_type const sr{unexpect, error_type{4}};
+        expected_type ex{unexpect, error_type{3}};
+        ex = sr;
+        constexpr_test(not ex.has_value(), "copy of an error over an error: no error");
+        constexpr_test(ex.error() == error_type{4}, "copy of an error over an error: another error");
+        }
+        {
+        expected_type sr{unexpect, error_type{4}};
+        expected_type ex;
+        ex = std::move(sr);
+        constexpr_test(not ex.has_value(), "move of an error over no error: no error");
+        constexpr_test(ex.error() == error_type{4}, "move of an error over no error: another error");
+        }
+        {
+        expected_type sr{unexpect, error_type{4}};
+        expected_type ex{unexpect, error_type{3}};
+        ex = std::move(sr);
+        constexpr_test(not ex.has_value(), "move of an error over an error: no error");
+        constexpr_test(ex.error() == error_type{4}, "move of an error over an error: another error");
         }
       return test_result{test_result::succeed};
     };
