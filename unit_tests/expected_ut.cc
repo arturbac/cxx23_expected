@@ -634,6 +634,34 @@ static_assert(not concepts::value_operand<derived_result_t, expected<int, int>>)
 static_assert(not concepts::value_operand<unexpected<int>, expected<int, int>>);
 static_assert(not concepts::value_operand<unexpected<int>, expected<expected<int, int>, int>>);
 
+// the operator of unexpected applies only when the error compares with the error of the unexpected, as in std::expected
+static_assert(concepts::error_operand<unexpected<int>, expected<int, int>>);
+static_assert(concepts::error_operand<unexpected<long>, expected<int, int>>);
+static_assert(not concepts::error_operand<int, expected<int, int>>);
+static_assert(not concepts::error_operand<unexpected<concepts_test::no_equal_t>, expected<int, int>>);
+
+// a value that compares with an unexpected whose type the error does not compare with: the operator of a value, as
+// std::expected does; the operator of a value excluded every unexpected and this did not compile
+struct no_equal_error_t
+  {
+  int code{};
+  };
+
+struct unexpected_operand_t
+  {
+  int value{};
+
+  friend constexpr auto operator==(unexpected_operand_t const & left, unexpected<long> const & right) noexcept -> bool
+    { return left.value == right.error(); }
+  };
+
+static_assert(not concepts::error_operand<unexpected<long>, expected<unexpected_operand_t, no_equal_error_t>>);
+static_assert(concepts::value_operand<unexpected<long>, expected<unexpected_operand_t, no_equal_error_t>>);
+static_assert(expected<unexpected_operand_t, no_equal_error_t>{unexpected_operand_t{1}} == unexpected<long>{1});
+static_assert(unexpected<long>{1} == expected<unexpected_operand_t, no_equal_error_t>{unexpected_operand_t{1}});
+static_assert(expected<unexpected_operand_t, no_equal_error_t>{unexpected_operand_t{1}} != unexpected<long>{2});
+static_assert(expected<unexpected_operand_t, no_equal_error_t>{unexpect} != unexpected<long>{1});
+
 // an expected as the value compares with unexpected: the derived class compares by the operator of unexpected, as
 // std::expected does; the operator of a value gave false for an error equal to the unexpected
 struct derived_nested_t : expected<expected<int, int>, int>

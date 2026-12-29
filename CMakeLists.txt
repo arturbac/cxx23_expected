@@ -54,6 +54,7 @@ set(CXX23_EXPECTED_HEADERS
     cxx23/expected.h
     cxx23/expected_fwd.h
     cxx23/concepts/equal_as_bool.h
+    cxx23/concepts/error_operand.h
     cxx23/concepts/expected_constraint.h
     cxx23/concepts/expected_conv_constr.h
     cxx23/concepts/expected_copy_conv_constr.h

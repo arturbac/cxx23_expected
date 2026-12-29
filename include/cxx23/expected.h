@@ -962,7 +962,8 @@ public:
   // expected<T const, E> and expected<T, E> for one function template defined twice (C2995).
   // X derived from expected compares as std::expected does; T2 derived from this expected is compared by the operator
   // of two expected, otherwise two derived objects with errors would compare the value of one with the other; an
-  // unexpected by the operator of unexpected, which needs a conversion of X to its base and so loses to this one.
+  // unexpected whose error compares with error_type by the operator of unexpected, which needs a conversion of X to its
+  // base and so loses to this one; any other unexpected by this operator, as std::expected does.
   // The members of the base, like std::expected: X may hide has_value or operator*. X stands first: its constraint is
   // checked first, so a T2 that compares with expected through this operator does not depend on itself
   template<std::derived_from<expected> X, concepts::value_operand<expected> T2>
