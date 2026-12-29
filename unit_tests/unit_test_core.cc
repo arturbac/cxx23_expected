@@ -18,12 +18,3 @@ std::ostream & operator<<(std::ostream & stream, non_trivial_ptr_except const & 
     stream << "nullptr";
   return stream;
   }
-
-std::ostream & operator<<(std::ostream & stream, non_trivial_ptr_except_copy const & v)
-  {
-  if(v.obj.value_)
-    stream << *v.obj.value_;
-  else
-    stream << "nullptr";
-  return stream;
-  }
