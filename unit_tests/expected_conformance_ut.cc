@@ -579,6 +579,13 @@ suite<"expected: construction and assignment"> const construction_suite{
       expect(not from_value.value()) << "has_value() was taken";
     };
 
+    "unexpect alone is an error and not a value"_test = []
+    {
+      expected<std::any, int> const result{unexpect};
+      expect(fatal(not result.has_value())) << "the tag was taken as the value";
+      expect(result.error() == 0_i) << "error" << result.error();
+    };
+
     "return of a value and of an error"_test = []
     {
       auto const find{

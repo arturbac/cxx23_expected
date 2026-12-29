@@ -48,6 +48,11 @@ struct no_equal_t
   {
   };
 
+struct not_default_t
+  {
+  explicit not_default_t(int);
+  };
+
 struct not_movable_t
   {
   not_movable_t(not_movable_t const &) = delete;
@@ -209,6 +214,10 @@ static_assert(not concepts::void_expected_move_conv_constr<void const, int, void
 static_assert(concepts::expected_value_constr<long, int, int>);
 static_assert(concepts::expected_value_constr<bool, int, int>);
 static_assert(not concepts::expected_value_constr<int, int, std::in_place_t>);
+static_assert(not concepts::expected_value_constr<std::any, int, unexpect_t>);
+static_assert(not concepts::expected_value_constr<std::any, int, unexpect_t const &>);
+// std::any takes any type, also the tag of an error; without a default error nothing is left to build
+static_assert(not std::is_constructible_v<expected<std::any, not_default_t>, unexpect_t const &>);
 static_assert(not concepts::expected_value_constr<int, int, expected<int, int>>);
 static_assert(not concepts::expected_value_constr<int, int, unexpected<int>>);
 static_assert(not concepts::expected_value_constr<bool, int, expected<int, int>>);
