@@ -212,6 +212,8 @@ struct built_may_fail_t
   {
   mutable int value;
 
+  // the construction from a negative number throws on purpose: the test needs a value whose construction fails
+  // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions)
   explicit built_may_fail_t(int number) noexcept(false) : value{number} { fail_when(number < 0); }
 
   built_may_fail_t(built_may_fail_t const & other) noexcept = default;
@@ -222,7 +224,7 @@ struct built_may_fail_t
   auto operator=(built_may_fail_t &&) -> built_may_fail_t & = delete;
 
   // the test needs an assignment of a const object, so the operator is const and returns a const reference
-  // NOLINTNEXTLINE(misc-unconventional-assign-operator)
+  // NOLINTNEXTLINE(misc-unconventional-assign-operator,cppcoreguidelines-c-copy-assignment-signature)
   auto operator=(int number) const noexcept -> built_may_fail_t const &
     {
     value = number;
@@ -900,15 +902,8 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
     {
       int first{};
       expected<int, copy_kind_t> result{unexpect, first};
-      try
-        {
-        static_cast<void>(result.value());
-        expect(false) << "no exception";
-        }
-      catch(cxx23::bad_expected_access<copy_kind_t> const &)
-        {
-        // the exception is the result of the test
-        }
+      expect(throws<cxx23::bad_expected_access<copy_kind_t>>([&result] { static_cast<void>(result.value()); }))
+        << "no exception";
       expect(first == 2_i) << "the first copy of the error" << first;
     };
 
