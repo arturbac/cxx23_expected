@@ -31,6 +31,7 @@
 #include <cxx23/concepts/both_trivially_move_constructible.h>
 #include <cxx23/concepts/converts_from_expected.h>
 #include <cxx23/concepts/equal_as_bool.h>
+#include <cxx23/concepts/error_operand.h>
 #include <cxx23/concepts/expected_constraint.h>
 #include <cxx23/concepts/expected_conv_constr.h>
 #include <cxx23/concepts/expected_copy_assign.h>
