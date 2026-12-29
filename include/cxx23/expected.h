@@ -275,6 +275,10 @@ private:
   static constexpr bool value_copy_assignable = std::is_copy_assignable_v<value_type>;
   static constexpr bool value_move_assignable = std::is_move_assignable_v<value_type>;
 
+  // a const && gives T const && and E const &&: the operation needs a construction from them, not a move
+  static constexpr bool value_const_move_constructible = std::is_constructible_v<value_type, value_type const>;
+  static constexpr bool error_const_move_constructible = std::is_constructible_v<error_type, error_type const>;
+
   static constexpr bool value_nothrow_copy_constructible = std::is_nothrow_copy_constructible_v<value_type>;
   static constexpr bool value_nothrow_copy_assignable = std::is_nothrow_copy_assignable_v<value_type>;
   static constexpr bool value_nothrow_move_constructible = std::is_nothrow_move_constructible_v<value_type>;
@@ -799,7 +803,7 @@ public:
 
   template<typename F>
   constexpr auto and_then(F && f) const &&
-    requires error_move_constructible
+    requires error_const_move_constructible
     {
     return detail::and_then(std::move(*this), std::forward<F>(f));
     }
@@ -827,7 +831,7 @@ public:
 
   template<typename F>
   constexpr auto transform(F && f) const &&
-    requires error_move_constructible
+    requires error_const_move_constructible
     {
     return detail::transform(std::move(*this), std::forward<F>(f));
     }
@@ -855,7 +859,7 @@ public:
 
   template<typename F>
   constexpr auto or_else(F && f) const &&
-    requires value_move_constructible
+    requires value_const_move_constructible
     {
     return detail::or_else(std::move(*this), std::forward<F>(f));
     }
@@ -989,6 +993,8 @@ private:
   static constexpr bool error_trivially_move_constructible = std::is_trivially_move_constructible_v<error_type>;
   static constexpr bool error_copy_constructible = std::is_copy_constructible_v<error_type>;
   static constexpr bool error_move_constructible = std::is_move_constructible_v<error_type>;
+  // a const && gives E const &&: the operation needs a construction from it, not a move
+  static constexpr bool error_const_move_constructible = std::is_constructible_v<error_type, error_type const>;
 
   static constexpr bool error_nothrow_copy_assignable = std::is_nothrow_copy_assignable_v<error_type>;
   static constexpr bool error_copy_assignable = std::is_copy_assignable_v<error_type>;
@@ -1254,7 +1260,7 @@ public:
 
   template<typename F>
   constexpr auto and_then(F && f) const &&
-    requires error_move_constructible
+    requires error_const_move_constructible
     {
     return detail::and_then(std::move(*this), std::forward<F>(f));
     }
@@ -1282,7 +1288,7 @@ public:
 
   template<typename F>
   constexpr auto transform(F && f) const &&
-    requires error_move_constructible
+    requires error_const_move_constructible
     {
     return detail::transform(std::move(*this), std::forward<F>(f));
     }

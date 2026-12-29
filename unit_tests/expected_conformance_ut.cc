@@ -19,6 +19,35 @@ using cxx23::expected;
 using cxx23::unexpect;
 using cxx23::unexpected;
 
+// Functions for the questions which operations a result has; they take anything and also nothing.
+struct to_number_t
+  {
+  template<typename... Args>
+  constexpr auto operator()(Args &&...) const noexcept -> int
+    { return 1; }
+  };
+
+template<typename result_type>
+struct to_result_t
+  {
+  template<typename... Args>
+  constexpr auto operator()(Args &&...) const noexcept -> result_type
+    { return result_type{}; }
+  };
+
+template<typename X>
+concept has_and_then = requires(X && x) {
+  std::forward<X>(x).and_then(to_result_t<expected<int, typename std::remove_cvref_t<X>::error_type>>{});
+};
+
+template<typename X>
+concept has_transform = requires(X && x) { std::forward<X>(x).transform(to_number_t{}); };
+
+template<typename X>
+concept has_or_else = requires(X && x) {
+  std::forward<X>(x).or_else(to_result_t<expected<typename std::remove_cvref_t<X>::value_type, long>>{});
+};
+
 // Not in an anonymous namespace: there the compiler reports the functions that only the traits use.
 namespace expected_conformance
   {
@@ -273,6 +302,28 @@ static_assert(not std::is_swappable_v<expected<no_assignment_t, int>>);
 static_assert(not std::is_swappable_v<expected<int, no_assignment_t>>);
 static_assert(not std::is_swappable_v<expected<void, no_assignment_t>>);
 static_assert(not std::is_swappable_v<expected<every_move_may_fail_t, every_move_may_fail_t>>);
+
+// A const temporary gives a const value and a const error: an operation that has to pass on a type that only moves is
+// not there, and the question about it is not an error of the compiler.
+static_assert(has_and_then<expected<int, move_only_t>>);
+static_assert(not has_and_then<expected<int, move_only_t> const>);
+static_assert(not has_and_then<expected<int, move_only_t> &>);
+static_assert(has_and_then<expected<int, int> const>);
+static_assert(has_and_then<expected<void, move_only_t>>);
+static_assert(not has_and_then<expected<void, move_only_t> const>);
+static_assert(has_and_then<expected<void, int> const>);
+static_assert(has_transform<expected<int, move_only_t>>);
+static_assert(not has_transform<expected<int, move_only_t> const>);
+static_assert(not has_transform<expected<int, move_only_t> &>);
+static_assert(has_transform<expected<int, int> const>);
+static_assert(has_transform<expected<void, move_only_t>>);
+static_assert(not has_transform<expected<void, move_only_t> const>);
+static_assert(has_transform<expected<void, int> const>);
+static_assert(has_or_else<expected<move_only_t, int>>);
+static_assert(not has_or_else<expected<move_only_t, int> const>);
+static_assert(not has_or_else<expected<move_only_t, int> &>);
+static_assert(has_or_else<expected<int, int> const>);
+static_assert(has_or_else<expected<void, move_only_t> const>);
 
 // Relocation does not change what may throw.
 static_assert(std::is_nothrow_swappable_v<expected<relocated_t, relocated_t>>);
