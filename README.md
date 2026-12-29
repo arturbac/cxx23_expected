@@ -48,7 +48,8 @@ independent code, so it can go into a shared library too): `what()`, the vtable 
 uses them, which gives smaller object files and less work for the linker. The behaviour at run time is the same. The
 target defines `CXX23_EXPECTED_STATIC_LIBRARY` for every translation unit that links it; all translation units of a
 program have to see the header the same way, so the header-only form and the static library are not mixed in one
-program. The installed package of the static library is bound to the architecture it was built for.
+program. The installed package of the static library is bound to the architecture it was built for. A shared library
+form is planned; with it and hidden visibility the only difference at run time is the number of copies of the vtable.
 
 The unit tests are built when the library is the top project (option `CXX23_EXPECTED_ENABLE_TESTS`).
 
