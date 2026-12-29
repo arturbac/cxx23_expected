@@ -958,10 +958,12 @@ public:
 
   // X keeps a value from being converted to `expected` for this comparison, for example a function whose type names it;
   // a parameter of the type `expected` itself and not `expected<V, error_type>`: cl took the operators of
-  // expected<T const, E> and expected<T, E> for one function template defined twice (C2995)
-  template<typename T2, std::same_as<expected> X>
-    requires concepts::value_equal_as_bool<value_type, T2>
-  friend constexpr bool operator==(X const & x, T2 const & val) noexcept(noexcept(*x == val))
+  // expected<T const, E> and expected<T, E> for one function template defined twice (C2995).
+  // X derived from expected compares as std::expected does; T2 derived from this expected is compared by the operator
+  // of two expected, otherwise two derived objects with errors would compare the value of one with the other
+  template<typename T2, std::derived_from<expected> X>
+    requires(not std::derived_from<T2, expected>) and concepts::value_equal_as_bool<value_type, T2>
+  friend constexpr auto operator==(X const & x, T2 const & val) noexcept(noexcept(*x == val)) -> bool
     { return x.has_value() and (*x == val); }
 
   template<typename E2>

@@ -460,6 +460,50 @@ static_assert(not equality_comparable_as<bool, expected_function_t>);
 static_assert(equality_comparable_as<expected<bool, int>, bool>);
 static_assert(equality_comparable_as<bool, expected<bool, int>>);
 
+// a class derived from expected compares with a value and with an object of the same class, as std::expected does;
+// int converts to expected<int, int>, so these compared also before through a temporary expected
+struct derived_result_t : expected<int, int>
+  {
+  using expected::expected;
+  };
+
+static_assert(derived_result_t{1} == 1);
+static_assert(1 == derived_result_t{1});
+static_assert(derived_result_t{1} != 2);
+static_assert(derived_result_t{unexpect, 1} != 1);
+static_assert(derived_result_t{1} == derived_result_t{1});
+static_assert(derived_result_t{unexpect, 1} == derived_result_t{unexpect, 1});
+static_assert(derived_result_t{unexpect, 1} != derived_result_t{unexpect, 2});
+static_assert(derived_result_t{1} != derived_result_t{unexpect, 1});
+static_assert(derived_result_t{unexpect, 1} == unexpected{1});
+// the derived class as the value of another expected compares with the value of that expected
+static_assert(expected<derived_result_t, int>{derived_result_t{1}} == derived_result_t{1});
+static_assert(expected<derived_result_t, int>{derived_result_t{unexpect, 1}} == derived_result_t{unexpect, 1});
+static_assert(expected<derived_result_t, int>{derived_result_t{1}} != derived_result_t{unexpect, 1});
+static_assert(expected<derived_result_t, int>{unexpect, 1} != derived_result_t{1});
+
+// a key compares with compared_t, but does not convert to it: a derived class compares with the key without a temporary
+struct compared_key_t
+  {
+  int value{};
+  };
+
+constexpr auto operator==(compared_t const & lhs, compared_key_t rhs) noexcept -> bool
+  { return lhs.value == rhs.value; }
+
+struct derived_compared_t : expected<compared_t, int>
+  {
+  using expected::expected;
+  };
+
+static_assert(expected<compared_t, int>{compared_t{1}} == compared_key_t{1});
+static_assert(derived_compared_t{compared_t{1}} == compared_key_t{1});
+static_assert(compared_key_t{1} == derived_compared_t{compared_t{1}});
+static_assert(derived_compared_t{compared_t{1}} != compared_key_t{2});
+static_assert(derived_compared_t{unexpect, 1} != compared_key_t{1});
+static_assert(derived_compared_t{unexpect, 1} == derived_compared_t{unexpect, 1});
+static_assert(derived_compared_t{compared_t{1}} == derived_compared_t{compared_t{1}});
+
 static void do_test(test_result & result)
   {
   "expected_const_value_copied_by_move"_test = [&]
