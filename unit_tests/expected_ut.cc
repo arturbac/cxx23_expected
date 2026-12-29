@@ -669,9 +669,8 @@ static void do_test(test_result & result)
         }
         {
         expected<counted_t const, int> source{in_place};
-        expected<counted_t const, long> const kept{
-          std::move(source).transform_error([](int error) { return static_cast<long>(error); })
-        };
+        expected<counted_t const, long> const kept{std::move(source).transform_error([](int error)
+                                                                                     { return long(error); })};
         constexpr_test(kept->copies == 1 and kept->moves == 0, "transform_error && did not copy a const value");
         // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move) the const source must stay intact
         constexpr_test(not source->moved_from, "transform_error && changed a const value");
@@ -807,7 +806,7 @@ static void do_test(test_result & result)
         constexpr_test(next == 1, "and_then of expected<void const, E> did not call the function");
         expected<int, int> const mapped{success.transform([]() { return 2; })};
         constexpr_test(mapped == 2, "transform of expected<void const, E> did not call the function");
-        auto const long_error{failure.transform_error([](int error) { return static_cast<long>(error); })};
+        auto const long_error{failure.transform_error([](int error) { return long(error); })};
         static_assert(std::is_same_v<decltype(long_error), expected<void const, long> const>);
         constexpr_test(long_error.error() == 3L, "transform_error of expected<void const, E> lost the error");
         expected<void const, int> const recovered{failure.or_else([](int) { return expected<void const, int>{}; })};
@@ -833,6 +832,7 @@ static void do_test(test_result & result)
       []() -> metatests::test_result
       {
         auto const check{
+          // value_type without a concept: only void volatile and void const volatile, which the test passes
           []<typename value_type>(expected<value_type, int> success)
           {
             using expected_type = expected<value_type, int>;
@@ -842,7 +842,7 @@ static void do_test(test_result & result)
             constexpr_test(success.has_value() and failure.error() == 3, "expected<cv void, E> has a wrong state");
             swap(success, failure);
             constexpr_test(failure.has_value() and success.error() == 3, "expected<cv void, E> did not swap");
-            auto const long_error{success.transform_error([](int error) { return static_cast<long>(error); })};
+            auto const long_error{success.transform_error([](int error) { return long(error); })};
             static_assert(std::is_same_v<decltype(long_error), expected<value_type, long> const>);
             constexpr_test(long_error.error() == 3L, "transform_error of expected<cv void, E> lost the error");
             expected_type const converted{expected<void, int>{unexpect, 4}};

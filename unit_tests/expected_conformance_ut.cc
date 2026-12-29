@@ -27,7 +27,7 @@ struct to_number_t
     { return 1; }
   };
 
-template<typename result_type>
+template<cxx23::concepts::is_expected result_type>
 struct to_result_t
   {
   template<typename... Args>
@@ -63,6 +63,12 @@ concept has_emplace = requires(X & x, Args... args) { x.emplace(args...); };
 // Not in an anonymous namespace: there the compiler reports the functions that only the traits use.
 namespace expected_conformance
   {
+// a public member error_: the type for which has_public_error_member holds
+struct public_error_t
+  {
+  int error_{};
+  };
+
 inline void fail_when(bool fails)
   {
   if(fails)
@@ -322,7 +328,7 @@ struct category_t
   constexpr auto operator()(int const &&) const noexcept -> int { return 4; }
   };
 
-template<typename result_type>
+template<cxx23::concepts::is_expected result_type>
 struct category_as_value_t
   {
   constexpr auto operator()(auto && argument) const noexcept -> result_type
@@ -330,7 +336,7 @@ struct category_as_value_t
   };
 
 // The four ways to call an operation of one object; true when each gives the number expected for it.
-template<typename X>
+template<cxx23::concepts::is_expected X>
 constexpr auto in_each_category(X const & source, auto const & operation, int first, int step) -> bool
   {
   X object{source};
@@ -358,7 +364,8 @@ using expected_conformance::relocated_t;
 using expected_conformance::stays_in_place_t;
 using expected_conformance::transfers_t;
 
-// Storage without an object; the test builds it, relocates it to other storage and destroys it there.
+// Storage without an object; the test builds it, relocates it to other storage and destroys it there. T without a
+// concept: any object type, the test chooses it.
 template<typename T>
 struct storage_t
   {
@@ -466,6 +473,7 @@ static_assert(not has_value_function<expected<void, move_only_t>>);
 
 // The error of the exception is reached only through error().
 static_assert(not has_public_error_member<cxx23::bad_expected_access<int>>);
+static_assert(has_public_error_member<expected_conformance::public_error_t>);
 
 // A comparison with an error does not throw when the comparison of the errors does not.
 static_assert(noexcept(std::declval<number_t const &>() == std::declval<unexpected<int> const &>()));
@@ -806,6 +814,7 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
         }
       catch(cxx23::bad_expected_access<std::vector<std::any>> const & exception)
         {
+        // the exception the test expects; its error is checked
         expect(exception.error().size() == 2_ul) << "size" << exception.error().size();
         }
     };
@@ -821,6 +830,7 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
             }
           catch(cxx23::bad_expected_access<int> const & exception)
             {
+            // the exception the test expects; the operation returns its error
             return exception.error();
             }
           return 0;
@@ -835,6 +845,7 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
             }
           catch(cxx23::bad_expected_access<int> const & exception)
             {
+            // the exception the test expects; the operation returns its error
             return exception.error();
             }
           return 0;
@@ -854,6 +865,7 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
         }
       catch(cxx23::bad_expected_access<counted_transfers_t> const & exception)
         {
+        // the exception the test expects; its error has to come from the object
         expect(exception.error().transfers == &with_value) << "another error";
         }
       expect(with_value.copies == 0_i) << "copies" << with_value.copies;
@@ -867,6 +879,7 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
         }
       catch(cxx23::bad_expected_access<counted_transfers_t> const & exception)
         {
+        // the exception the test expects; its error has to come from the object
         expect(exception.error().transfers == &without_value) << "another error";
         }
       expect(without_value.copies == 0_i) << "copies" << without_value.copies;

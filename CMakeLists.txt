@@ -73,10 +73,13 @@ set(CXX23_EXPECTED_HEADERS
     cxx23/concepts/void_expected_copy_conv_constr.h
     cxx23/concepts/void_expected_equal_as_bool.h
     cxx23/concepts/void_expected_move_conv_constr.h
+    cxx23/detail/error_from_invoke_t.h
+    cxx23/detail/expected_from_invoke_t.h
     cxx23/detail/relocate_by_memcpy.h
     cxx23/detail/relocation_guard_t.h
     cxx23/detail/revert_address_t.h
-    cxx23/detail/revert_if_except_t.h)
+    cxx23/detail/revert_if_except_t.h
+    cxx23/detail/value_from_invoke_t.h)
 list(
   TRANSFORM CXX23_EXPECTED_HEADERS
   PREPEND ${PROJECT_SOURCE_DIR}/include/

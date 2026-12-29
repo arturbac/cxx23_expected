@@ -46,10 +46,13 @@
 #include <cxx23/concepts/void_expected_copy_conv_constr.h>
 #include <cxx23/concepts/void_expected_equal_as_bool.h>
 #include <cxx23/concepts/void_expected_move_conv_constr.h>
+#include <cxx23/detail/error_from_invoke_t.h>
+#include <cxx23/detail/expected_from_invoke_t.h>
 #include <cxx23/detail/relocate_by_memcpy.h>
 #include <cxx23/detail/relocation_guard_t.h>
 #include <cxx23/detail/revert_address_t.h>
 #include <cxx23/detail/revert_if_except_t.h>
+#include <cxx23/detail/value_from_invoke_t.h>
 
 namespace cxx23
   {
@@ -68,18 +71,6 @@ using std::in_place_t;
 
 namespace detail
   {
-  // Select the private constructors of expected that build the value or the error in place from the result of a
-  // function.
-  struct value_from_invoke_t
-    {
-    explicit value_from_invoke_t() noexcept = default;
-    };
-
-  struct error_from_invoke_t
-    {
-    explicit error_from_invoke_t() noexcept = default;
-    };
-
   // T and E without a concept: T may be void, and the classes of expected check both with static_assert.
   template<typename T, typename E>
   inline constexpr bool swap_no_throw
@@ -248,8 +239,6 @@ namespace detail
 
   struct swap_expected_t;
 
-  struct expected_from_invoke_t;
-
   }  // namespace detail
 
 // https://clang.llvm.org/docs/AttributeReference.html#trivial-abi
@@ -330,6 +319,7 @@ private:
   // The result of the function is built in the storage of the object, so its type needs neither a copy nor a move.
   // Parentheses, not braces: braces would choose a constructor from std::initializer_list
   template<typename F, typename... Args>
+    requires std::invocable<F, Args...>
   constexpr explicit expected(detail::value_from_invoke_t, F && f, Args &&... args) :
       value_(std::invoke(std::forward<F>(f), std::forward<Args>(args)...)),
       has_value_{true}
@@ -337,6 +327,7 @@ private:
     }
 
   template<typename F, typename... Args>
+    requires std::invocable<F, Args...>
   constexpr explicit expected(detail::error_from_invoke_t, F && f, Args &&... args) :
       error_(std::invoke(std::forward<F>(f), std::forward<Args>(args)...)),
       has_value_{}
@@ -481,6 +472,8 @@ public:
 private:
   // old_type is the declared type of the old object: a const value is kept without const, but it is copied out of the
   // way and back, as the constraints of the assignment ask about the copy of a const value
+  // without concepts: a private helper of the assignments, whose constraints ask for the construction of ET from A and
+  // for the move of old_type; ET and EU are the types in the storage, never const
   template<typename old_type, typename ET, typename EU, typename A>
   static constexpr void
     reinit_expected(ET * new_value, EU * old_value, A && arg) noexcept(std::is_nothrow_constructible_v<ET, A>)
@@ -510,7 +503,7 @@ private:
           return;
           }
         }
-      detail::revert_if_except_t<false, old_type> obj(std::move(*old_value));
+      detail::revert_if_except_t<false, old_type> obj{std::move(*old_value)};
       obj.destroy_source(old_value);
       std::construct_at(new_value, std::forward<A>(arg));
       obj.release();
@@ -1026,6 +1019,7 @@ private:
 
   // as in expected<T, E>: the result of the function is built in the storage of the object
   template<typename F, typename... Args>
+    requires std::invocable<F, Args...>
   constexpr explicit expected(detail::error_from_invoke_t, F && f, Args &&... args) :
       error_(std::invoke(std::forward<F>(f), std::forward<Args>(args)...)),
       has_value_{}
@@ -1389,8 +1383,8 @@ public:
 
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
-  friend constexpr bool
-    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(x.error() == e.error()))
+  friend constexpr auto
+    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(x.error() == e.error())) -> bool
     {
     if(not x.has_value())
       return x.error() == e.error();
@@ -1418,17 +1412,6 @@ consteval auto adl_decl_trivially_relocatable(expected_type const *) -> bool
 
 namespace detail
   {
-  struct expected_from_invoke_t
-    {
-    template<concepts::is_expected expected_type, typename F, typename... Args>
-    static constexpr auto value(F && f, Args &&... args) -> expected_type
-      { return expected_type{value_from_invoke_t{}, std::forward<F>(f), std::forward<Args>(args)...}; }
-
-    template<concepts::is_expected expected_type, typename F, typename... Args>
-    static constexpr auto error(F && f, Args &&... args) -> expected_type
-      { return expected_type{error_from_invoke_t{}, std::forward<F>(f), std::forward<Args>(args)...}; }
-    };
-
   template<typename F, typename T>
   struct and_then_invoke_result
     {
