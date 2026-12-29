@@ -198,8 +198,8 @@ protected:
   ~bad_expected_access() override = default;
 #endif
 
-  bad_expected_access & operator=(bad_expected_access const & r) noexcept = default;
-  bad_expected_access & operator=(bad_expected_access && r) noexcept = default;
+  auto operator=(bad_expected_access const & r) noexcept -> bad_expected_access & = default;
+  auto operator=(bad_expected_access && r) noexcept -> bad_expected_access & = default;
 
 public:
 #ifdef CXX23_EXPECTED_STATIC_LIBRARY
@@ -207,7 +207,7 @@ public:
   auto what() const noexcept -> char const * override;
 #else
   [[nodiscard]]
-  char const * what() const noexcept override
+  auto what() const noexcept -> char const * override
     {
     return "access to expected value without value";
     }
