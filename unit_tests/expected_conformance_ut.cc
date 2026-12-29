@@ -858,6 +858,8 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
 
     "a move-only const value is built from braces"_test = []
     {
+      // parentheses around the braces on purpose: the case is a braced argument {nullptr}, which only the default
+      // U = std::remove_cv_t<T> of the converting constructor turns into a std::unique_ptr<int>
       expected<std::unique_ptr<int> const, int> const from_braces({nullptr});
       expect(fatal(from_braces.has_value())) << "no value";
       expect(*from_braces == nullptr) << "another value";

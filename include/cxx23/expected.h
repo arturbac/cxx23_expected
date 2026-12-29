@@ -152,8 +152,9 @@ public:
 
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
-  friend constexpr bool
-    operator==(unexpected const & x, unexpected<E2> const & y) noexcept(noexcept(bool(x.error() == y.error())))
+  friend constexpr bool operator==(unexpected const & x, unexpected<E2> const & y) noexcept(
+    noexcept(static_cast<bool>(x.error() == y.error()))
+  )
     {
     return x.error() == y.error();
     }
@@ -372,6 +373,7 @@ public:
   static constexpr bool copy_conv_explicit
     = not std::is_convertible_v<std::add_lvalue_reference_t<U const>, T> or not std::is_convertible_v<G const &, E>;
 
+  // noexcept of the converting copy; U and G without concepts: the constructor that uses this name constrains them
   template<typename U, typename G>
   static constexpr bool copy_conv_nothrow
     = std::is_nothrow_constructible_v<value_type, U const &> and std::is_nothrow_constructible_v<error_type, G const &>;
@@ -401,6 +403,7 @@ public:
     }
 
   // without const, as in C++26: a braced value of a const T is moved and a move-only const T is built from braces
+  // U without a concept at the parameter: expected_value_constr<T, E, U> has U last, so it cannot constrain it there
   template<typename U = std::remove_cv_t<T>>
     requires concepts::expected_value_constr<T, E, U>
   constexpr explicit(not std::is_convertible_v<U, T>) expected(
@@ -413,7 +416,9 @@ public:
 
   template<typename... Args>
     requires concepts::constructible<value_type, Args...>
-  constexpr explicit expected(std::in_place_t, Args &&... args) noexcept(std::is_nothrow_constructible_v<value_type, Args...>) :
+  constexpr explicit expected(
+    std::in_place_t, Args &&... args
+  ) noexcept(std::is_nothrow_constructible_v<value_type, Args...>) :
       has_value_{true}
     {
     std::construct_at(std::addressof(value_), std::forward<Args>(args)...);
@@ -428,7 +433,9 @@ public:
 
   template<typename... Args>
     requires concepts::constructible<error_type, Args...>
-  constexpr explicit expected(unexpect_t, Args &&... args) noexcept(std::is_nothrow_constructible_v<error_type, Args...>) :
+  constexpr explicit expected(
+    unexpect_t, Args &&... args
+  ) noexcept(std::is_nothrow_constructible_v<error_type, Args...>) :
       has_value_{}
     {
     std::construct_at(std::addressof(error_), std::forward<Args>(args)...);
@@ -441,6 +448,8 @@ public:
     std::construct_at(std::addressof(error_), il, std::forward<Args>(args)...);
     }
 
+  // G in both overloads without a concept at the parameter: concepts::constructible<E, G> has G after E, so it cannot
+  // constrain it there
   template<typename G>
     requires concepts::constructible<E, G const &>
   constexpr explicit(not std::is_convertible_v<G const &, error_type>) expected(unexpected<G> const & e) : has_value_{}
@@ -489,6 +498,8 @@ private:
       }
     else if constexpr(std::is_nothrow_move_constructible_v<new_type>)
       {
+      // parentheses, not braces: braces would choose a constructor from std::initializer_list, and std::construct_at in
+      // the first branch builds with parentheses too
       new_type tmp(std::forward<A>(arg));
       std::destroy_at(old_value);
       // new_type &&: a const value is copied, a value without const is moved
@@ -587,6 +598,7 @@ public:
     }
 
   // without const, as in C++26: a braced value of a const T is moved
+  // Up without a concept at the parameter: expected_value_assign<T, E, Up> has Up last, so it cannot constrain it there
   template<typename Up = std::remove_cv_t<value_type>>
   constexpr auto operator=(Up && v) -> expected &
     requires concepts::expected_value_assign<T, E, Up>
@@ -598,6 +610,7 @@ public:
     return *this;
     }
 
+  // other_error in both overloads without a concept at the parameter: expected_unexpected_assign has it last
   template<typename other_error>
     requires concepts::expected_unexpected_assign<T, E, other_error const &>
   constexpr auto operator=(unexpected<other_error> const & e) -> expected &
@@ -741,6 +754,7 @@ public:
     return std::move(error_);
     }
 
+  // G in both overloads of error_or without a concept at the parameter: concepts::or_default has it last
   template<typename G = error_type>
   [[nodiscard]]
   constexpr auto error_or(G && default_error) const & -> error_type
@@ -761,6 +775,7 @@ public:
     return std::move(error_);
     }
 
+  // U in both overloads of value_or without a concept at the parameter: concepts::or_default has it last
   template<typename U = std::remove_cv_t<value_type>>
   [[nodiscard]]
   constexpr auto value_or(U && default_value) const & noexcept(
@@ -785,6 +800,8 @@ public:
     return static_cast<value_type>(std::forward<U>(default_value));
     }
 
+  // F of the monadic operations without a concept: its domain depends on the value category of *this, and as in the
+  // standard a function of another kind is a hard error (static_assert in detail), not a removed overload
   template<typename F>
   constexpr auto and_then(F && f) &
     requires concepts::constructible<E, E const &>
@@ -897,6 +914,8 @@ public:
     return detail::transform_error(std::move(*this), std::forward<F>(f));
     }
 
+  // Args and U of both emplace overloads without concepts at the parameters: nothrow_constructible_from has them
+  // after T
   template<typename... Args>
   constexpr value_type & emplace(Args &&... args) noexcept [[clang::lifetimebound]]
     requires concepts::nothrow_constructible_from<T, Args...>
@@ -944,7 +963,7 @@ public:
   template<typename T2, typename E2>
     requires concepts::expected_equal_as_bool<value_type, error_type, T2, E2>
   friend constexpr bool operator==(expected const & lhs, expected<T2, E2> const & rhs) noexcept(
-    noexcept(bool(*lhs == *rhs)) and noexcept(bool(lhs.error() == rhs.error()))
+    noexcept(static_cast<bool>(*lhs == *rhs)) and noexcept(static_cast<bool>(lhs.error() == rhs.error()))
   )
     {
     if(lhs.has_value() == rhs.has_value())
@@ -966,8 +985,9 @@ public:
   // The members of the base, like std::expected: X may hide has_value or operator*. X stands first: its constraint is
   // checked first, so a T2 that compares with expected through this operator does not depend on itself
   template<std::derived_from<expected> X, concepts::value_operand<expected> T2>
-  friend constexpr auto
-    operator==(X const & x, T2 const & val) noexcept(noexcept(bool(*static_cast<expected const &>(x) == val))) -> bool
+  friend constexpr auto operator==(X const & x, T2 const & val) noexcept(
+    noexcept(static_cast<bool>(*static_cast<expected const &>(x) == val))
+  ) -> bool
     {
     expected const & base{x};
     return base.has_value() and (*base == val);
@@ -975,8 +995,9 @@ public:
 
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
-  friend constexpr bool
-    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(bool(x.error() == e.error())))
+  friend constexpr bool operator==(expected const & x, unexpected<E2> const & e) noexcept(
+    noexcept(static_cast<bool>(x.error() == e.error()))
+  )
     {
     if(not x.has_value())
       return x.error() == e.error();
@@ -1082,7 +1103,9 @@ public:
 
   template<typename... Args>
     requires concepts::constructible<error_type, Args...>
-  constexpr explicit expected(unexpect_t, Args &&... args) noexcept(std::is_nothrow_constructible_v<error_type, Args...>) :
+  constexpr explicit expected(
+    unexpect_t, Args &&... args
+  ) noexcept(std::is_nothrow_constructible_v<error_type, Args...>) :
       has_value_{}
     {
     std::construct_at(std::addressof(error_), std::forward<Args>(args)...);
@@ -1095,6 +1118,8 @@ public:
     std::construct_at(std::addressof(error_), il, std::forward<Args>(args)...);
     }
 
+  // G in both overloads without a concept at the parameter: concepts::constructible<E, G> has G after E, so it cannot
+  // constrain it there
   template<typename G>
     requires concepts::constructible<E, G const &>
   inline constexpr explicit(not std::is_convertible_v<G const &, error_type>) expected(unexpected<G> const & e) :
@@ -1147,6 +1172,7 @@ public:
     return *this;
     }
 
+  // G in both overloads without a concept at the parameter: void_expected_unexpected_assign has it last
   template<typename G>
     requires concepts::void_expected_unexpected_assign<E, G const &>
   constexpr auto operator=(unexpected<G> const & ux) -> expected &
@@ -1231,6 +1257,7 @@ public:
     return std::move(error_);
     }
 
+  // G in both overloads of error_or without a concept at the parameter: concepts::or_default has it last
   template<typename G = error_type>
   [[nodiscard]]
   constexpr auto error_or(G && default_error) const & -> error_type
@@ -1251,6 +1278,8 @@ public:
     return std::move(error_);
     }
 
+  // F of the monadic operations without a concept: its domain depends on the value category of *this, and as in the
+  // standard a function of another kind is a hard error (static_assert in detail), not a removed overload
   template<typename F>
   constexpr auto and_then(F && f) &
     requires concepts::constructible<E, E const &>
@@ -1373,8 +1402,9 @@ public:
 
   template<typename T2, typename E2>
     requires concepts::void_expected_equal_as_bool<error_type, T2, E2>
-  friend constexpr bool
-    operator==(expected const & lhs, expected<T2, E2> const & rhs) noexcept(noexcept(bool(lhs.error() == rhs.error())))
+  friend constexpr bool operator==(expected const & lhs, expected<T2, E2> const & rhs) noexcept(
+    noexcept(static_cast<bool>(lhs.error() == rhs.error()))
+  )
     {
     if(lhs.has_value() == rhs.has_value())
       return lhs.has_value() or lhs.error() == rhs.error();
@@ -1384,8 +1414,9 @@ public:
 
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
-  friend constexpr auto
-    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(bool(x.error() == e.error()))) -> bool
+  friend constexpr auto operator==(expected const & x, unexpected<E2> const & e) noexcept(
+    noexcept(static_cast<bool>(x.error() == e.error()))
+  ) -> bool
     {
     if(not x.has_value())
       return x.error() == e.error();
