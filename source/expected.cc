@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: BSL-1.0
 // SPDX-PackageHomePage: https://github.com/arturbac/cxx23_expected
 
-// Built only with the CMake option CXX23_EXPECTED_STATIC, which defines CXX23_EXPECTED_STATIC_LIBRARY: the destructor
-// is the key function of bad_expected_access<void>, so its vtable and typeinfo are emitted only here.
+// Built only with the CMake option CXX23_EXPECTED_STATIC, which defines CXX23_EXPECTED_STATIC_LIBRARY. With the Itanium
+// ABI (clang, gcc) the destructor is the key function of bad_expected_access<void>, so its vtable and typeinfo are
+// emitted only here; with the MSVC ABI (cl, clang-cl) only what() and the destructor are here, the vftable and the RTTI
+// are emitted in every translation unit that uses them.
 #include <cxx23/expected.h>
 
 #ifndef CXX23_EXPECTED_STATIC_LIBRARY

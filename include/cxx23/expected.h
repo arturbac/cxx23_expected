@@ -175,8 +175,10 @@ template<typename E>
 class bad_expected_access;
 
 // CXX23_EXPECTED_STATIC_LIBRARY comes from the target cxx23_expected built with the CMake option CXX23_EXPECTED_STATIC:
-// the destructor and what() are defined in source/expected.cc, so the vtable and the typeinfo of the class have one
-// definition in the library. Without it the library is header-only.
+// the destructor and what() are defined in source/expected.cc. With the Itanium ABI (clang, gcc) the destructor is the
+// key function, so the vtable and the typeinfo of the class have one definition in the library; the MSVC ABI (cl,
+// clang-cl) has no key function and emits the vftable and the RTTI in every translation unit that uses them. Without
+// it the library is header-only.
 #if not defined(CXX23_EXPECTED_STATIC_LIBRARY) and defined(__clang__)
 #pragma clang diagnostic push
 // header-only library: no translation unit for an out-of-line key function,
