@@ -320,6 +320,9 @@ private:
 
   bool has_value_;
 
+  // the value as the declared T: an assignment to a const value takes the const operator the constraints ask about
+  constexpr auto declared_value() noexcept [[clang::lifetimebound]] -> value_type & { return value_; }
+
   // The result of the function is built in the storage of the object, so its type needs neither a copy nor a move.
   // Parentheses, not braces: braces would choose a constructor from std::initializer_list
   template<typename F, typename... Args>
@@ -517,7 +520,7 @@ private:
   )
     {
     if(has_value_)
-      value_ = std::forward<other_value_type>(v);
+      declared_value() = std::forward<other_value_type>(v);
     else
       {
       reinit_expected<error_type>(std::addressof(value_), std::addressof(error_), std::forward<other_value_type>(v));
@@ -553,7 +556,7 @@ public:
     )
     {
     if(has_value_ and rh.has_value())
-      value_ = rh.value_;
+      declared_value() = rh.value_;
     else if(has_value_)
       assign_unexpected(rh.error_);
     else if(rh.has_value())
@@ -573,11 +576,11 @@ public:
     )
     {
     if(has_value_ and rh.has_value())
-      value_ = std::move(rh.value_);
+      declared_value() = static_cast<value_type &&>(rh.value_);
     else if(has_value_)
       assign_unexpected(std::move(rh.error_));
     else if(rh.has_value())
-      assign_value(std::move(rh.value_));
+      assign_value(static_cast<value_type &&>(rh.value_));
     else
       error_ = std::move(rh.error_);
     return *this;
@@ -592,7 +595,7 @@ public:
     )
     {
     if(has_value_)
-      value_ = std::forward<Up>(v);
+      declared_value() = std::forward<Up>(v);
     else
       assign_value(std::forward<Up>(v));
     return *this;
@@ -1529,11 +1532,12 @@ namespace detail
 
   struct swap_expected_t
     {
-    // Moves the value of one object to the place of the error of the other and back.
-    template<typename T, typename E>
+    // Moves the value of one object to the place of the error of the other and back. V is the declared type of the
+    // value: the storage keeps T without const, but a const value is copied, as the constraints of swap ask.
+    template<typename V, typename T, typename E>
     static constexpr void exchange(
       T * l_value, E * l_error, T * r_value, E * r_error
-    ) noexcept(std::is_nothrow_move_constructible_v<T> and std::is_nothrow_move_constructible_v<E>)
+    ) noexcept(std::is_nothrow_move_constructible_v<V> and std::is_nothrow_move_constructible_v<E>)
       {
       if constexpr(concepts::trivially_relocatable<T> and concepts::trivially_relocatable<E>)
         {
@@ -1548,15 +1552,15 @@ namespace detail
         }
       if constexpr(std::is_nothrow_move_constructible_v<E>)
         {
-        revert_if_except_t<std::is_nothrow_move_constructible_v<T>, E> temp{std::move(*r_error)};
+        revert_if_except_t<std::is_nothrow_move_constructible_v<V>, E> temp{std::move(*r_error)};
         temp.destroy_source(r_error);
-        std::construct_at(r_value, std::move(*l_value));
+        std::construct_at(r_value, static_cast<V &&>(*l_value));
         std::destroy_at(l_value);
         std::construct_at(l_error, temp.release());
         }
       else
         {
-        revert_if_except_t<false, T> temp{std::move(*l_value)};
+        revert_if_except_t<false, V> temp{static_cast<V &&>(*l_value)};
         temp.destroy_source(l_value);
         std::construct_at(l_error, std::move(*r_error));
         std::destroy_at(r_error);
@@ -1598,7 +1602,7 @@ namespace detail
         if constexpr(std::is_void_v<T>)
           move_error(std::addressof(l.error_), std::addressof(r.error_));
         else
-          exchange(
+          exchange<T>(
             std::addressof(l.value_), std::addressof(l.error_), std::addressof(r.value_), std::addressof(r.error_)
           );
         l.has_value_ = false;

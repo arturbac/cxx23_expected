@@ -434,6 +434,49 @@ struct counted_t
   constexpr ~counted_t() = default;
   };
 
+// a const object assigns from a copy and swaps through its const operators; a move of a const value copies it.
+// mutable: the const operators record what happened to the object
+struct const_assigned_t
+  {
+  mutable int value{};
+  int copies{};
+  int moves{};
+  mutable int const_assignments{};
+  int move_assignments{};
+  mutable int swaps{};
+
+  constexpr explicit const_assigned_t(int v) noexcept : value{v} {}
+
+  constexpr const_assigned_t(const_assigned_t const & other) noexcept : value{other.value}, copies{other.copies + 1} {}
+
+  constexpr const_assigned_t(const_assigned_t && other) noexcept : value{other.value}, moves{other.moves + 1} {}
+
+  // the test needs an assignment of a const object, so the operator is const and returns a const reference
+  // NOLINTNEXTLINE(misc-unconventional-assign-operator,cppcoreguidelines-c-copy-assignment-signature)
+  constexpr auto operator=(const_assigned_t const & other) const noexcept -> const_assigned_t const &
+    {
+    value = other.value;
+    ++const_assignments;
+    return *this;
+    }
+
+  constexpr auto operator=(const_assigned_t && other) noexcept -> const_assigned_t &
+    {
+    value = other.value;
+    ++move_assignments;
+    return *this;
+    }
+
+  constexpr ~const_assigned_t() = default;
+
+  friend constexpr void swap(const_assigned_t const & lhs, const_assigned_t const & rhs) noexcept
+    {
+    std::swap(lhs.value, rhs.value);
+    ++lhs.swaps;
+    ++rhs.swaps;
+    }
+  };
+
 // expected<T const, E> and expected<T, E> in one translation unit: each defines its own operator==(expected, T2);
 // cl 19.52 took them for one function defined twice (C2995)
 struct compared_t
@@ -582,6 +625,50 @@ static void do_test(test_result & result)
         expected<counted_t, int> source{in_place};
         expected<counted_t, int> const moved{std::move(source)};
         constexpr_test(moved->copies == 0 and moved->moves == 1, "the move constructor did not move a value");
+        }
+        {
+        expected<const_assigned_t const, int> target{in_place, 1};
+        expected<const_assigned_t const, int> source{in_place, 2};
+        target = std::move(source);
+        constexpr_test(
+          target->value == 2 and target->const_assignments == 1 and target->move_assignments == 0,
+          "the move assignment did not assign a const value as const"
+        );
+        }
+        {
+        expected<const_assigned_t const, int> target{unexpect, 1};
+        expected<const_assigned_t const, int> source{in_place, 2};
+        target = std::move(source);
+        constexpr_test(
+          target->value == 2 and target->copies == 1 and target->moves == 0,
+          "the move assignment did not copy a const value in place of an error"
+        );
+        }
+        {
+        expected<const_assigned_t const, int> with_value{in_place, 1};
+        expected<const_assigned_t const, int> with_error{unexpect, 2};
+        with_value.swap(with_error);
+        constexpr_test(
+          with_error->value == 1 and with_error->copies == 1 and with_error->moves == 0 and with_value.error() == 2,
+          "swap did not copy a const value in place of an error"
+        );
+        }
+        {
+        expected<const_assigned_t const, int> lhs{in_place, 1};
+        expected<const_assigned_t const, int> rhs{in_place, 2};
+        lhs.swap(rhs);
+        constexpr_test(
+          lhs->value == 2 and rhs->value == 1 and lhs->swaps == 1 and rhs->swaps == 1,
+          "swap did not swap two const values through their swap"
+        );
+        }
+        {
+        expected<const_assigned_t, int> target{in_place, 1};
+        target = expected<const_assigned_t, int>{in_place, 2};
+        constexpr_test(
+          target->value == 2 and target->move_assignments == 1 and target->const_assignments == 0,
+          "the move assignment did not move a value"
+        );
         }
         // value_or makes its result in place: cl 19.52 copied or moved the result of a conditional operator once more
         {
