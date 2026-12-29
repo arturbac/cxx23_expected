@@ -68,6 +68,18 @@ using std::in_place_t;
 
 namespace detail
   {
+  // Select the private constructors of expected that build the value or the error in place from the result of a
+  // function.
+  struct value_from_invoke_t
+    {
+    explicit value_from_invoke_t() noexcept = default;
+    };
+
+  struct error_from_invoke_t
+    {
+    explicit error_from_invoke_t() noexcept = default;
+    };
+
   // T and E without a concept: T may be void, and the classes of expected check both with static_assert.
   template<typename T, typename E>
   inline constexpr bool swap_no_throw
@@ -234,6 +246,8 @@ namespace detail
 
   struct swap_expected_t;
 
+  struct expected_from_invoke_t;
+
   }  // namespace detail
 
 // https://clang.llvm.org/docs/AttributeReference.html#trivial-abi
@@ -251,6 +265,7 @@ public:
   template<typename U>
   using rebind = expected<U, error_type>;
   friend struct detail::swap_expected_t;
+  friend struct detail::expected_from_invoke_t;
 
 private:
   using bad_access_exception = bad_expected_access<std::decay_t<error_type>>;
@@ -298,6 +313,22 @@ private:
     };
 
   bool has_value_;
+
+  // The result of the function is built in the storage of the object, so its type needs neither a copy nor a move.
+  // Parentheses, not braces: braces would choose a constructor from std::initializer_list
+  template<typename F, typename... Args>
+  constexpr explicit expected(detail::value_from_invoke_t, F && f, Args &&... args) :
+      value_(std::invoke(std::forward<F>(f), std::forward<Args>(args)...)),
+      has_value_{true}
+    {
+    }
+
+  template<typename F, typename... Args>
+  constexpr explicit expected(detail::error_from_invoke_t, F && f, Args &&... args) :
+      error_(std::invoke(std::forward<F>(f), std::forward<Args>(args)...)),
+      has_value_{}
+    {
+    }
 
 public:
   constexpr expected() noexcept(std::is_nothrow_default_constructible_v<value_type>)
@@ -947,6 +978,7 @@ public:
   template<typename U>
   using rebind = expected<U, error_type>;
   friend struct detail::swap_expected_t;
+  friend struct detail::expected_from_invoke_t;
 
 private:
   using bad_access_exception = bad_expected_access<std::decay_t<error_type>>;
@@ -967,6 +999,14 @@ private:
     };
 
   bool has_value_;
+
+  // as in expected<T, E>: the result of the function is built in the storage of the object
+  template<typename F, typename... Args>
+  constexpr explicit expected(detail::error_from_invoke_t, F && f, Args &&... args) :
+      error_(std::invoke(std::forward<F>(f), std::forward<Args>(args)...)),
+      has_value_{}
+    {
+    }
 
 public:
   constexpr expected() noexcept : has_value_{true} {}
@@ -1352,6 +1392,17 @@ consteval auto adl_decl_trivially_relocatable(expected_type const *) -> bool
 
 namespace detail
   {
+  struct expected_from_invoke_t
+    {
+    template<concepts::is_expected expected_type, typename F, typename... Args>
+    static constexpr auto value(F && f, Args &&... args) -> expected_type
+      { return expected_type{value_from_invoke_t{}, std::forward<F>(f), std::forward<Args>(args)...}; }
+
+    template<concepts::is_expected expected_type, typename F, typename... Args>
+    static constexpr auto error(F && f, Args &&... args) -> expected_type
+      { return expected_type{error_from_invoke_t{}, std::forward<F>(f), std::forward<Args>(args)...}; }
+    };
+
   template<typename F, typename T>
   struct and_then_invoke_result
     {
@@ -1416,14 +1467,14 @@ namespace detail
           return expected<U, error_type>{std::in_place};
           }
         else
-          return expected<U, error_type>{std::in_place, std::invoke(std::forward<F>(f))};
+          return expected_from_invoke_t::value<expected<U, error_type>>(std::forward<F>(f));
       else if constexpr(std::is_void_v<U>)
         {
         std::invoke(std::forward<F>(f), *std::forward<EX>(ex));
         return expected<U, error_type>{std::in_place};
         }
       else
-        return expected<U, error_type>{std::in_place, std::invoke(std::forward<F>(f), *std::forward<EX>(ex))};
+        return expected_from_invoke_t::value<expected<U, error_type>>(std::forward<F>(f), *std::forward<EX>(ex));
     else
       return expected<U, error_type>(unexpect, std::forward<EX>(ex).error());
     }
@@ -1454,7 +1505,7 @@ namespace detail
       else
         return expected<value_type, G>(std::in_place, *std::forward<EX>(ex));
     else
-      return expected<value_type, G>(unexpect, std::invoke(std::forward<F>(f), std::forward<EX>(ex).error()));
+      return expected_from_invoke_t::error<expected<value_type, G>>(std::forward<F>(f), std::forward<EX>(ex).error());
     }
 
   struct swap_expected_t

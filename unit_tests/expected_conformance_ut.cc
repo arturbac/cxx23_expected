@@ -119,6 +119,20 @@ struct no_assignment_t
   ~no_assignment_t() = default;
   };
 
+// Neither copies nor moves: a function can only build it at its place.
+struct stays_in_place_t
+  {
+  int value;
+
+  constexpr explicit stays_in_place_t(int number) noexcept : value{number} {}
+
+  stays_in_place_t(stays_in_place_t const &) = delete;
+  stays_in_place_t(stays_in_place_t &&) = delete;
+  auto operator=(stays_in_place_t const &) -> stays_in_place_t & = delete;
+  auto operator=(stays_in_place_t &&) -> stays_in_place_t & = delete;
+  constexpr ~stays_in_place_t() = default;
+  };
+
 // The construction from a number does not fail, the assignment does.
 struct assignment_fails_t
   {
@@ -217,6 +231,7 @@ using expected_conformance::no_assignment_t;
 using expected_conformance::only_from_number_t;
 using expected_conformance::own_swap_t;
 using expected_conformance::relocated_t;
+using expected_conformance::stays_in_place_t;
 
 using text_t = expected<std::string, int>;
 using number_t = expected<int, int>;
@@ -767,6 +782,19 @@ suite<"expected: other results from a result"> const monadic_suite{
           .value()
         == 5_i
       ) << "or_else";
+    };
+
+    "transform and transform_error to a type that stays in place"_test = []
+    {
+      auto const make{[](int number) { return stays_in_place_t{number}; }};
+      auto const make_seven{[] { return stays_in_place_t{7}; }};
+      expect(number_t{1}.transform(make)->value == 1_i) << "a value";
+      expect(number_t{unexpect, 2}.transform(make).error() == 2_i) << "an error passed on";
+      expect(nothing_t{}.transform(make_seven)->value == 7_i) << "a value without a value type";
+      expect(number_t{unexpect, 3}.transform_error(make).error().value == 3_i) << "an error";
+      expect(*number_t{4}.transform_error(make) == 4_i) << "a value passed on";
+      expect(nothing_t{unexpect, 5}.transform_error(make).error().value == 5_i) << "an error without a value type";
+      static_assert(number_t{6}.transform([](int number) { return stays_in_place_t{number}; })->value == 6);
     };
 
     "transform_error"_test = []
