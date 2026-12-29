@@ -101,7 +101,7 @@ auto log_result(Result const & result) -> void;
 | `expected_value_constr.h` | `expected<T, E>` constructs its value from the argument |
 | `converts_from_expected.h` | `T` constructs or converts from an `expected<U, G>` |
 | `expected_conv_constr.h` | `expected<T, E>` may convert from another `expected<U, G>` |
-| `void_expected_copy_conv_constr.h`, `void_expected_move_conv_constr.h` | as above, for `expected<void, E>` |
+| `expected_copy_conv_constr.h`, `expected_move_conv_constr.h` | `expected<T, E>` converts from an `expected<U, G>` |
 | `void_expected_copy_conv_constr.h`, `void_expected_move_conv_constr.h` | the same for `expected<void, E>` |
 | `expected_equal_as_bool.h`, `void_expected_equal_as_bool.h` | `expected` compares with another `expected` |
 | `value_equal_as_bool.h` | `expected` compares with a value |
