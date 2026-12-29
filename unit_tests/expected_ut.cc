@@ -477,6 +477,70 @@ struct const_assigned_t
     }
   };
 
+// a trivial copy and a move that is not trivial: a const value is copied trivially, but the value is kept without
+// const, so a defaulted move constructor of expected<T const, E> would move it; with an error that only moves,
+// expected<T const, E> had no move constructor at all
+struct trivial_copy_t
+  {
+  int value{};
+
+  constexpr explicit trivial_copy_t(int v) noexcept : value{v} {}
+
+  trivial_copy_t(trivial_copy_t const &) = default;
+
+  constexpr trivial_copy_t(trivial_copy_t && other) noexcept : value{other.value + 1} {}
+
+  auto operator=(trivial_copy_t const &) -> trivial_copy_t & = default;
+  auto operator=(trivial_copy_t &&) -> trivial_copy_t & = default;
+  ~trivial_copy_t() = default;
+  };
+
+struct move_only_error_t
+  {
+  int code{};
+
+  constexpr explicit move_only_error_t(int c) noexcept : code{c} {}
+
+  move_only_error_t(move_only_error_t const &) = delete;
+  move_only_error_t(move_only_error_t &&) = default;
+  auto operator=(move_only_error_t const &) -> move_only_error_t & = delete;
+  auto operator=(move_only_error_t &&) -> move_only_error_t & = default;
+  ~move_only_error_t() = default;
+  };
+
+static_assert(std::is_trivially_move_constructible_v<trivial_copy_t const>);
+static_assert(not std::is_trivially_move_constructible_v<trivial_copy_t>);
+static_assert(std::is_nothrow_move_constructible_v<expected<trivial_copy_t const, move_only_error_t>>);
+static_assert(std::is_nothrow_move_constructible_v<expected<trivial_copy_t, move_only_error_t>>);
+// the move constructor of trivial_copy_t adds 1: a const value is copied, a value without const is moved
+static_assert(
+  []
+  {
+    expected<trivial_copy_t const, move_only_error_t> source{in_place, 1};
+    expected<trivial_copy_t const, move_only_error_t> const target{std::move(source)};
+    return target->value;
+  }()
+  == 1
+);
+static_assert(
+  []
+  {
+    expected<trivial_copy_t, move_only_error_t> source{in_place, 1};
+    expected<trivial_copy_t, move_only_error_t> const target{std::move(source)};
+    return target->value;
+  }()
+  == 2
+);
+static_assert(
+  []
+  {
+    expected<trivial_copy_t const, move_only_error_t> source{unexpect, 3};
+    expected<trivial_copy_t const, move_only_error_t> const target{std::move(source)};
+    return target.error().code;
+  }()
+  == 3
+);
+
 // expected<T const, E> and expected<T, E> in one translation unit: each defines its own operator==(expected, T2);
 // cl 19.52 took them for one function defined twice (C2995)
 struct compared_t

@@ -307,8 +307,12 @@ private:
   static constexpr bool both_are_trivially_copy_constructible
     = value_trivially_copy_constructible and error_trivially_copy_constructible;
 
+  // the defaulted constructor moves the stored value, which has no const; a const value is copied, so both moves have
+  // to be trivial, otherwise expected<T const, E> with a trivial copy and a move that is not trivial had no move
   static constexpr bool both_are_trivially_move_constructible
-    = std::is_trivially_move_constructible_v<value_type> and std::is_trivially_move_constructible_v<error_type>;
+    = std::is_trivially_move_constructible_v<value_type>
+      and std::is_trivially_move_constructible_v<std::remove_cv_t<value_type>>
+      and std::is_trivially_move_constructible_v<error_type>;
 
     // T may be const (C++23); the member is not, like in libstdc++, so std::construct_at and the relocation take its
     // address; the access returns T, so the value stays const for the user. A move takes the value as T &&, so a const
