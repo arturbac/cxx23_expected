@@ -137,7 +137,7 @@ public:
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
   friend constexpr bool
-    operator==(unexpected const & x, unexpected<E2> const & y) noexcept(noexcept(x.error() == y.error()))
+    operator==(unexpected const & x, unexpected<E2> const & y) noexcept(noexcept(bool(x.error() == y.error())))
     {
     return x.error() == y.error();
     }
@@ -953,7 +953,7 @@ public:
   template<typename T2, typename E2>
     requires concepts::expected_equal_as_bool<value_type, error_type, T2, E2>
   friend constexpr bool operator==(expected const & lhs, expected<T2, E2> const & rhs) noexcept(
-    noexcept(*lhs == *rhs) and noexcept(lhs.error() == rhs.error())
+    noexcept(bool(*lhs == *rhs)) and noexcept(bool(lhs.error() == rhs.error()))
   )
     {
     if(lhs.has_value() == rhs.has_value())
@@ -976,7 +976,7 @@ public:
   // checked first, so a T2 that compares with expected through this operator does not depend on itself
   template<std::derived_from<expected> X, concepts::value_operand<expected> T2>
   friend constexpr auto
-    operator==(X const & x, T2 const & val) noexcept(noexcept(*static_cast<expected const &>(x) == val)) -> bool
+    operator==(X const & x, T2 const & val) noexcept(noexcept(bool(*static_cast<expected const &>(x) == val))) -> bool
     {
     expected const & base{x};
     return base.has_value() and (*base == val);
@@ -985,7 +985,7 @@ public:
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
   friend constexpr bool
-    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(x.error() == e.error()))
+    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(bool(x.error() == e.error())))
     {
     if(not x.has_value())
       return x.error() == e.error();
@@ -1389,7 +1389,7 @@ public:
   template<typename T2, typename E2>
     requires concepts::void_expected_equal_as_bool<error_type, T2, E2>
   friend constexpr bool
-    operator==(expected const & lhs, expected<T2, E2> const & rhs) noexcept(noexcept(lhs.error() == rhs.error()))
+    operator==(expected const & lhs, expected<T2, E2> const & rhs) noexcept(noexcept(bool(lhs.error() == rhs.error())))
     {
     if(lhs.has_value() == rhs.has_value())
       return lhs.has_value() or lhs.error() == rhs.error();
@@ -1400,7 +1400,7 @@ public:
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
   friend constexpr auto
-    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(x.error() == e.error())) -> bool
+    operator==(expected const & x, unexpected<E2> const & e) noexcept(noexcept(bool(x.error() == e.error()))) -> bool
     {
     if(not x.has_value())
       return x.error() == e.error();

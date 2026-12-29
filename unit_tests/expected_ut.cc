@@ -93,6 +93,41 @@ struct declared_false_t
 
 consteval auto adl_decl_trivially_relocatable(declared_false_t const *) -> bool { return false; }
 
+// a result of a comparison whose conversion to bool may throw
+struct throwing_bool_t
+  { explicit(false) operator bool() const noexcept(false); };
+
+// compares without throwing, but its result converts to bool by a conversion that may throw
+struct proxy_equal_t
+  {
+  friend auto operator==(proxy_equal_t const &, proxy_equal_t const &) noexcept -> throwing_bool_t;
+  friend auto operator==(proxy_equal_t const &, int) noexcept -> throwing_bool_t;
+  };
+
+// noexcept of a comparison includes the conversion of the result to bool, which the operator does
+static_assert(not noexcept(
+  std::declval<expected<proxy_equal_t, int> const &>() == std::declval<expected<proxy_equal_t, int> const &>()
+));
+static_assert(not noexcept(
+  std::declval<expected<int, proxy_equal_t> const &>() == std::declval<expected<int, proxy_equal_t> const &>()
+));
+static_assert(not noexcept(std::declval<expected<proxy_equal_t, int> const &>() == 1));
+static_assert(not noexcept(
+  std::declval<expected<int, proxy_equal_t> const &>() == std::declval<unexpected<proxy_equal_t> const &>()
+));
+static_assert(not noexcept(
+  std::declval<expected<void, proxy_equal_t> const &>() == std::declval<expected<void, proxy_equal_t> const &>()
+));
+static_assert(not noexcept(
+  std::declval<expected<void, proxy_equal_t> const &>() == std::declval<unexpected<proxy_equal_t> const &>()
+));
+static_assert(
+  not noexcept(std::declval<unexpected<proxy_equal_t> const &>() == std::declval<unexpected<proxy_equal_t> const &>())
+);
+static_assert(noexcept(std::declval<expected<int, int> const &>() == std::declval<expected<int, int> const &>()));
+static_assert(noexcept(std::declval<expected<int, int> const &>() == 1));
+static_assert(noexcept(std::declval<expected<void, int> const &>() == std::declval<unexpected<int> const &>()));
+
 static_assert(concepts::not_same_as<int, long>);
 static_assert(not concepts::not_same_as<int, int>);
 
