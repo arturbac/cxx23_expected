@@ -90,6 +90,13 @@
       ]
     },
     {
+      "name": "clang-23-release-static",
+      "inherits": "clang-23-release",
+      "cacheVariables": {
+        "CXX23_EXPECTED_STATIC": "ON"
+      }
+    },
+    {
       "name": "clang-22-libc++release-asan",
       "inherits": [
         "clang-22-release",
@@ -126,6 +133,13 @@
       }
     },
     {
+      "name": "gcc-16-release-static",
+      "inherits": "gcc-16-release",
+      "cacheVariables": {
+        "CXX23_EXPECTED_STATIC": "ON"
+      }
+    },
+    {
       "name": "clangcl-release",
       "inherits": "cfg-common",
       "generator": "Visual Studio 17 2022",
@@ -155,6 +169,10 @@
       "configurePreset": "clang-23-libc++release"
     },
     {
+      "name": "clang-23-release-static",
+      "configurePreset": "clang-23-release-static"
+    },
+    {
       "name": "clang-22-libc++release-asan",
       "configurePreset": "clang-22-libc++release-asan"
     },
@@ -165,6 +183,10 @@
     {
       "name": "gcc-16-release",
       "configurePreset": "gcc-16-release"
+    },
+    {
+      "name": "gcc-16-release-static",
+      "configurePreset": "gcc-16-release-static"
     }
   ],
   "testPresets": [
@@ -213,6 +235,17 @@
       }
     },
     {
+      "name": "clang-23-release-static",
+      "configurePreset": "clang-23-release-static",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
       "name": "clang-22-libc++release-asan",
       "configurePreset": "clang-22-libc++release-asan",
       "output": {
@@ -237,6 +270,17 @@
     {
       "name": "gcc-16-release",
       "configurePreset": "gcc-16-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "gcc-16-release-static",
+      "configurePreset": "gcc-16-release-static",
       "output": {
         "outputOnFailure": true
       },
@@ -316,6 +360,23 @@
       ]
     },
     {
+      "name": "clang-23-release-static",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "clang-23-release-static"
+        },
+        {
+          "type": "build",
+          "name": "clang-23-release-static"
+        },
+        {
+          "type": "test",
+          "name": "clang-23-release-static"
+        }
+      ]
+    },
+    {
       "name": "clang-22-libc++release-asan",
       "steps": [
         {
@@ -363,6 +424,23 @@
         {
           "type": "test",
           "name": "gcc-16-release"
+        }
+      ]
+    },
+    {
+      "name": "gcc-16-release-static",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "gcc-16-release-static"
+        },
+        {
+          "type": "build",
+          "name": "gcc-16-release-static"
+        },
+        {
+          "type": "test",
+          "name": "gcc-16-release-static"
         }
       ]
     }

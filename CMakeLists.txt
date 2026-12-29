@@ -41,14 +41,34 @@ if(NOT
   set(CMAKE_CXX_EXTENSIONS OFF)
 endif()
 
-add_library(cxx23_expected INTERFACE)
+# OFF: header-only. ON: a static library with one definition of what() and the destructor of bad_expected_access<void>
+# instead of weak copies in every translation unit that uses them; with the Itanium ABI (clang, gcc) also of its vtable
+# and typeinfo, with the MSVC ABI (cl, clang-cl) the vftable, the RTTI and the deleting destructor stay in the
+# translation units.
+option(
+  CXX23_EXPECTED_STATIC
+  "build cxx23_expected as a static library"
+  OFF)
+
+if(CXX23_EXPECTED_STATIC)
+  add_library(cxx23_expected STATIC)
+  target_sources(cxx23_expected PRIVATE ${PROJECT_SOURCE_DIR}/source/expected.cc)
+  # the library goes also into shared libraries of the users
+  set_target_properties(cxx23_expected PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  # every translation unit that includes the header has to see it, so the class is declared the same everywhere
+  target_compile_definitions(cxx23_expected PUBLIC CXX23_EXPECTED_STATIC_LIBRARY)
+  set(cxx23_expected_scope PUBLIC)
+else()
+  add_library(cxx23_expected INTERFACE)
+  set(cxx23_expected_scope INTERFACE)
+endif()
 add_library(
   cxx23_expected::cxx23_expected
   ALIAS
   cxx23_expected)
-target_compile_features(cxx23_expected INTERFACE cxx_std_23)
+target_compile_features(cxx23_expected ${cxx23_expected_scope} cxx_std_23)
 # gcc warns about every attribute of clang in the header
-target_compile_options(cxx23_expected INTERFACE $<$<CXX_COMPILER_ID:GNU>:-Wno-attributes=clang::>)
+target_compile_options(cxx23_expected ${cxx23_expected_scope} $<$<CXX_COMPILER_ID:GNU>:-Wno-attributes=clang::>)
 # relative to include/; the tests compile every header alone
 set(CXX23_EXPECTED_HEADERS
     cxx23/expected.h
@@ -103,19 +123,28 @@ list(
   OUTPUT_VARIABLE cxx23_expected_header_paths)
 target_sources(
   cxx23_expected
-  INTERFACE FILE_SET
-            HEADERS
-            BASE_DIRS
-            ${PROJECT_SOURCE_DIR}/include
-            FILES
-            ${cxx23_expected_header_paths})
+  ${cxx23_expected_scope}
+  FILE_SET
+  HEADERS
+  BASE_DIRS
+  ${PROJECT_SOURCE_DIR}/include
+  FILES
+  ${cxx23_expected_header_paths})
 
 install(
   TARGETS cxx23_expected
   EXPORT cxx23_expected_targets
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   INCLUDES
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
   FILE_SET HEADERS)
+
+# a header-only package fits every architecture, a static library only the one it was built for
+if(CXX23_EXPECTED_STATIC)
+  set(cxx23_expected_arch_independent)
+else()
+  set(cxx23_expected_arch_independent ARCH_INDEPENDENT)
+endif()
 
 configure_package_config_file(
   cmake/cxx23_expectedConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/cxx23_expectedConfig.cmake
@@ -123,7 +152,7 @@ configure_package_config_file(
 write_basic_package_version_file(
   ${CMAKE_CURRENT_BINARY_DIR}/cxx23_expectedConfigVersion.cmake
   VERSION ${PROJECT_VERSION}
-  COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
+  COMPATIBILITY SameMajorVersion ${cxx23_expected_arch_independent})
 
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cxx23_expectedConfig.cmake
               ${CMAKE_CURRENT_BINARY_DIR}/cxx23_expectedConfigVersion.cmake
