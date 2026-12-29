@@ -122,6 +122,11 @@ static_assert(not concepts::expected_constraint<int()>);
 static_assert(not concepts::expected_constraint<unexpected<int>>);
 static_assert(not concepts::expected_constraint<std::in_place_t>);
 static_assert(not concepts::expected_constraint<unexpect_t>);
+static_assert(concepts::expected_constraint<int const>);
+static_assert(not concepts::expected_constraint<unexpected<int> const>);
+static_assert(not concepts::expected_constraint<std::in_place_t const>);
+static_assert(not concepts::expected_constraint<unexpect_t const>);
+static_assert(not concepts::expected_constraint<unexpect_t volatile>);
 
 static_assert(concepts::equal_as_bool<int, long>);
 static_assert(not concepts::equal_as_bool<int, no_equal_t>);

@@ -12,15 +12,15 @@
 
 namespace cxx23::concepts
   {
-///\brief T is a valid value type of expected, void included
+///\brief T is a valid value type of expected, void included; const and volatile do not change the answer
 template<typename T>
 concept expected_constraint = requires {
   requires not std::is_array_v<T>;
   requires not std::is_reference_v<T>;
   requires not std::is_function_v<T>;
   requires std::is_destructible_v<T> or std::is_void_v<std::remove_cv_t<T>>;
-  requires not is_unexpected<T>;
-  requires not std::same_as<T, std::in_place_t>;
-  requires not std::same_as<T, unexpect_t>;
+  requires not is_unexpected<std::remove_cv_t<T>>;
+  requires not std::same_as<std::remove_cv_t<T>, std::in_place_t>;
+  requires not std::same_as<std::remove_cv_t<T>, unexpect_t>;
 };
   }  // namespace cxx23::concepts
