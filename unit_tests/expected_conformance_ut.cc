@@ -489,6 +489,65 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
       expect(living == 0_i) << "living values" << living;
     };
 
+    "a failed swap keeps the value whose move fails and the error"_test = []
+    {
+      int living{};
+        {
+        expected<move_fails_t, counted_t> left{std::in_place};
+        expected<move_fails_t, counted_t> right{unexpect, living};
+        left->fails = true;
+        expect(throws<std::bad_alloc>([&left, &right] { left.swap(right); })) << "no exception";
+        expect(fatal(left.has_value() and not right.has_value())) << "the states changed";
+        expect(left->fails and right.error().living == &living) << "another value or error";
+        expect(throws<std::bad_alloc>([&left, &right] { right.swap(left); })) << "no exception in the other order";
+        expect(fatal(left.has_value() and not right.has_value())) << "the states changed in the other order";
+        expect(living == 1_i) << "living errors after the exceptions" << living;
+        left->fails = false;
+        left.swap(right);
+        expect(not left.has_value() and right.has_value()) << "not swapped without an exception";
+        expect(living == 1_i) << "living errors after the swap" << living;
+        }
+      expect(living == 0_i) << "living errors" << living;
+    };
+
+    "a failed swap without a value type keeps the error"_test = []
+    {
+      expected<void, move_fails_t> left;
+      expected<void, move_fails_t> right{unexpect};
+      right.error().fails = true;
+      expect(throws<std::bad_alloc>([&left, &right] { left.swap(right); })) << "no exception";
+      expect(fatal(left.has_value() and not right.has_value())) << "the states changed";
+      expect(throws<std::bad_alloc>([&left, &right] { right.swap(left); })) << "no exception in the other order";
+      expect(fatal(left.has_value() and not right.has_value())) << "the states changed in the other order";
+      expect(right.error().fails) << "another error";
+    };
+
+    "a failed assignment of a value keeps an error that does not relocate"_test = []
+    {
+      int living{};
+        {
+        expected<move_fails_t, counted_t> target{unexpect, living};
+        expected<move_fails_t, counted_t> source{std::in_place};
+        source->fails = true;
+        expect(throws<std::bad_alloc>([&target, &source] { target = std::move(source); })) << "no exception";
+        expect(fatal(not target.has_value())) << "the error is lost";
+        expect(target.error().living == &living) << "another error";
+        expect(living == 1_i) << "living errors after the exception" << living;
+        target = expected<move_fails_t, counted_t>{std::in_place};
+        expect(target.has_value()) << "no value without an exception";
+        expect(living == 0_i) << "living errors after the assignment" << living;
+        }
+      expect(living == 0_i) << "living errors" << living;
+    };
+
+    "a failed assignment without a value type keeps the state"_test = []
+    {
+      expected<void, copy_fails_t> target;
+      expected<void, copy_fails_t> const source{unexpect};
+      expect(throws<std::bad_alloc>([&target, &source] { target = source; })) << "no exception";
+      expect(target.has_value()) << "the state changed";
+    };
+
     "an assignment of an error copies a const value out of the way"_test = []
     {
       expected<copy_is_safe_t const, move_fails_t> target{std::in_place, 5};
@@ -505,6 +564,7 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
     {
       expected<int, assignment_fails_t> target{unexpect};
       expect(throws<std::bad_alloc>([&target] { target = unexpected{1}; })) << "no exception";
+      expect(not target.has_value()) << "the state changed";
     };
 
     "the exception has the error and not a list with it"_test = []
