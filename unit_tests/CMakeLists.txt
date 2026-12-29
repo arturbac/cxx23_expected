@@ -1,4 +1,5 @@
-include(${PROJECT_SOURCE_DIR}/cmake/get_cpm.cmake)
+project(expected_unit_tests LANGUAGES CXX)
+include(${cxx23_expected_SOURCE_DIR}/cmake/get_cpm.cmake)
 include(CheckCXXCompilerFlag)
 
 if(CMAKE_CXX_COMPILER_ID
@@ -48,7 +49,9 @@ cpmaddpackage(
   GITHUB_REPOSITORY
   arturbac/ut-ext
   GIT_TAG
-  master)
+  master
+  EXCLUDE_FROM_ALL
+  YES)
 # -Weverything is for the code of this library
 set_target_properties(ut PROPERTIES SYSTEM ON)
 
@@ -103,7 +106,7 @@ add_unittest(expected_conformance_ut)
 # An ignored result has to give a warning of the compiler with every C++ library.
 if(MSVC)
   add_library(compile_fail_expected_ignored OBJECT EXCLUDE_FROM_ALL compile_fail/expected_ignored.cc)
-  target_include_directories(compile_fail_expected_ignored PRIVATE ${PROJECT_SOURCE_DIR}/include)
+  target_include_directories(compile_fail_expected_ignored PRIVATE ${cxx23_expected_SOURCE_DIR}/include)
   target_compile_features(compile_fail_expected_ignored PRIVATE cxx_std_23)
   # The warnings of an ignored result are errors here, so the object never exists and every run compiles the case again.
   target_compile_options(compile_fail_expected_ignored PRIVATE /WX)
@@ -121,7 +124,7 @@ else()
     NAME expected_ignored
     COMMAND
       ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
-      -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expected_ignored.cc)
+      -I${cxx23_expected_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expected_ignored.cc)
   set_tests_properties(expected_ignored PROPERTIES PASS_REGULAR_EXPRESSION
                                                     "expected_ignored\\.cc:9:[^\n]*nodiscard.*expected_ignored\\.cc:10:[^\n]*nodiscard")
   if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -129,7 +132,7 @@ else()
       NAME expected_dangling
       COMMAND
         ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
-        -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expected_dangling.cc)
+        -I${cxx23_expected_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expected_dangling.cc)
     set_tests_properties(expected_dangling PROPERTIES PASS_REGULAR_EXPRESSION
                                                       "expected_dangling\\.cc:8:[^\n]*temporary.*expected_dangling\\.cc:9:[^\n]*temporary")
     # the tests above build with -Wno-weak-vtables, this one checks the pragma of expected.h without it
@@ -137,14 +140,14 @@ else()
       NAME expected_weak_vtables
       COMMAND
         ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
-        -Werror=weak-vtables -I${PROJECT_SOURCE_DIR}/include
+        -Werror=weak-vtables -I${cxx23_expected_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/compile_pass/expected_weak_vtables.cc)
     # the declaration of the static library has an out-of-line key function, so no pragma is needed there
     add_test(
       NAME expected_weak_vtables_static
       COMMAND
         ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
-        -Werror=weak-vtables -DCXX23_EXPECTED_STATIC_LIBRARY -I${PROJECT_SOURCE_DIR}/include
+        -Werror=weak-vtables -DCXX23_EXPECTED_STATIC_LIBRARY -I${cxx23_expected_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/compile_pass/expected_weak_vtables.cc)
   endif()
 endif()
@@ -153,7 +156,7 @@ endif()
 function(add_compile_fail_test name text)
   if(MSVC)
     add_library(compile_fail_${name} OBJECT EXCLUDE_FROM_ALL compile_fail/${name}.cc)
-    target_include_directories(compile_fail_${name} PRIVATE ${PROJECT_SOURCE_DIR}/include)
+    target_include_directories(compile_fail_${name} PRIVATE ${cxx23_expected_SOURCE_DIR}/include)
     target_compile_features(compile_fail_${name} PRIVATE cxx_std_23)
     add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compile_fail_${name}
                                   --config $<CONFIG>)
@@ -163,7 +166,7 @@ function(add_compile_fail_test name text)
       NAME ${name}
       COMMAND
         ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
-        -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${name}.cc)
+        -I${cxx23_expected_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${name}.cc)
   endif()
   set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${text}")
 endfunction()
