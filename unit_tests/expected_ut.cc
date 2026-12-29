@@ -3,6 +3,7 @@
 #include <any>
 #include <concepts>
 #include <string>
+#include <string_view>
 
 // the version of the interface that libraries check with static_assert
 static_assert(cxx23::expected_api_version == 4u);
@@ -1326,6 +1327,23 @@ static void do_test(test_result & result)
     expected<int, std::any> const source{unexpect, 2};
     expected<int, std::any> const copy{source};
     ut::expect(std::any_cast<int>(&copy.error()) != nullptr) << "the copy does not hold the error";
+  };
+
+  // what() of the base class comes from the header, or from source/expected.cc with the option CXX23_EXPECTED_STATIC
+  "bad_expected_access_what"_test = []
+  {
+    expected<int, int> const source{unexpect, 2};
+    try
+      {
+      static_cast<void>(source.value());
+      ut::expect(false) << "no exception";
+      }
+    catch(bad_expected_access<void> const & exception)
+      {
+      // the exception the test expects; its text is checked
+      ut::expect(std::string_view{exception.what()} == std::string_view{"access to expected value without value"})
+        << "what()" << exception.what();
+      }
   };
 
   "unexpected_compare"_test = [&]

@@ -217,5 +217,14 @@ if(CXX23_EXPECTED_STATIC)
         ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DEXPECT=undefined
         "-DFILES=$<JOIN:$<TARGET_OBJECTS:cxx23_expected_vtable_user>,|>" -P
         ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_symbols.cmake)
+  else()
+    message(STATUS "cxx23_expected: the tests of the symbols of the static library are skipped (MSVC or no nm)")
   endif()
 endif()
+
+# cmake --install installs only the library: ut-ext of the unit tests stays out
+add_test(
+  NAME expected_install
+  COMMAND
+    ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DPREFIX=${CMAKE_CURRENT_BINARY_DIR}/install_test
+    -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_install.cmake)

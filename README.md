@@ -2,7 +2,7 @@
 
 `cxx23::expected` — an implementation of `std::expected` with the same behaviour on every compiler and every C++ library,
 used by [small_vectors](https://github.com/arturbac/small_vectors) and [simple_enum](https://github.com/arturbac/simple_enum).
-Header only, C++23.
+Header only by default (optionally a static library), C++23.
 
 ## Use
 
@@ -45,11 +45,12 @@ version.
 The library is header-only by default. With the option `CXX23_EXPECTED_STATIC=ON` it is a static library (position
 independent code, so it can go into a shared library too): `what()`, the vtable and the typeinfo of
 `bad_expected_access<void>` have one definition in the library instead of a weak copy in every translation unit that
-uses them, which gives smaller object files and less work for the linker. The behaviour at run time is the same. The
+uses them, which leaves no copy of them in the object files of the users. The behaviour at run time is the same. The
 target defines `CXX23_EXPECTED_STATIC_LIBRARY` for every translation unit that links it; all translation units of a
 program have to see the header the same way, so the header-only form and the static library are not mixed in one
-program. The installed package of the static library is bound to the architecture it was built for. A shared library
-form is planned; with it and hidden visibility the only difference at run time is the number of copies of the vtable.
+program. The installed package of the static library holds a library for one architecture; `find_package` checks only
+the pointer size. A shared library form is planned; with it and hidden visibility the only difference at run time is the
+number of copies of the vtable.
 
 The unit tests are built when the library is the top project (option `CXX23_EXPECTED_ENABLE_TESTS`).
 

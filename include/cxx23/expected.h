@@ -202,7 +202,7 @@ protected:
 public:
 #ifdef CXX23_EXPECTED_STATIC_LIBRARY
   [[nodiscard]]
-  char const * what() const noexcept override;
+  auto what() const noexcept -> char const * override;
 #else
   [[nodiscard]]
   char const * what() const noexcept override
