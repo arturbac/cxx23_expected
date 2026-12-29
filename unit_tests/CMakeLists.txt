@@ -196,7 +196,7 @@ add_dependencies(unit_tests cxx23_expected_headers_alone)
 # The static library (option CXX23_EXPECTED_STATIC) has the only definition of the vtable and the typeinfo of
 # bad_expected_access<void>; a translation unit of a user that throws and catches bad_expected_access<E> has only
 # references to them. Header-only: every such translation unit has a weak copy.
-add_library(cxx23_expected_vtable_user OBJECT compile_pass/expected_weak_vtables.cc)
+add_library(cxx23_expected_vtable_user OBJECT compile_pass/expected_vtable_user.cc)
 target_link_libraries(cxx23_expected_vtable_user PRIVATE cxx23_expected::cxx23_expected)
 target_compile_options(cxx23_expected_vtable_user PRIVATE ${CXX23_EXPECTED_COMPILE_OPTIONS})
 add_dependencies(unit_tests cxx23_expected_vtable_user)

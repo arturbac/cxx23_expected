@@ -1,6 +1,7 @@
 # Checks with nm, in which file the vtable and the typeinfo of cxx23::bad_expected_access<void> have their definition.
-# -DNM=<nm> -DEXPECT=defined|undefined -DFILES=<file;...>
-# defined: a strong definition (not weak, not undefined) in one of the files.
+# -DNM=<nm> -DEXPECT=defined|undefined -DFILES=<file|...>
+# defined: a definition in one of the files; gcc emits the vtable of the explicit specialization as a weak symbol also
+# in the translation unit of its key function, so a weak definition counts.
 # undefined: no definition in any of the files, only references.
 foreach(variable NM EXPECT FILES)
   if(NOT DEFINED ${variable})
@@ -37,9 +38,10 @@ foreach(symbol IN LISTS symbols)
     foreach(line IN LISTS nm_lines)
       if(line MATCHES "^[0-9a-fA-F]* *([A-Za-z]) ${symbol}$")
         set(type ${CMAKE_MATCH_1})
-        if(type MATCHES "^[VWvwu]$")
+        # U, v, w: only a reference (v and w are weak references without a definition); V, W, u: weak definition
+        if(type MATCHES "^[VWu]$")
           list(APPEND weak_in ${file})
-        elseif(NOT type MATCHES "^U$")
+        elseif(NOT type MATCHES "^[Uvw]$")
           list(APPEND strong_in ${file})
         endif()
       endif()
@@ -47,10 +49,10 @@ foreach(symbol IN LISTS symbols)
   endforeach()
 
   if(EXPECT STREQUAL "defined")
-    if(NOT strong_in)
-      message(FATAL_ERROR "${symbol}: no strong definition in ${files}")
+    if(NOT strong_in AND NOT weak_in)
+      message(FATAL_ERROR "${symbol}: no definition in ${files}")
     endif()
-    message(STATUS "${symbol}: defined in ${strong_in}")
+    message(STATUS "${symbol}: defined in ${strong_in} ${weak_in}")
   elseif(EXPECT STREQUAL "undefined")
     if(strong_in OR weak_in)
       message(FATAL_ERROR "${symbol}: defined in ${strong_in} ${weak_in}")
