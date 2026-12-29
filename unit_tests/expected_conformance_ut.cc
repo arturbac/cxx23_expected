@@ -54,6 +54,9 @@ concept has_transform_error = requires(X && x) { std::forward<X>(x).transform_er
 template<typename X>
 concept has_public_error_member = requires(X const & x) { x.error_; };
 
+template<typename X, typename... Args>
+concept has_emplace = requires(X & x, Args... args) { x.emplace(args...); };
+
 // Not in an anonymous namespace: there the compiler reports the functions that only the traits use.
 namespace expected_conformance
   {
@@ -360,6 +363,103 @@ static_assert(not has_public_error_member<cxx23::bad_expected_access<int>>);
 // A comparison with an error does not throw when the comparison of the errors does not.
 static_assert(noexcept(std::declval<number_t const &>() == std::declval<unexpected<int> const &>()));
 static_assert(noexcept(std::declval<nothing_t const &>() == std::declval<unexpected<int> const &>()));
+
+// Copy and move assignment: both types take them and the move of one of the types cannot throw.
+static_assert(std::is_copy_assignable_v<expected<every_move_may_fail_t, int>>);
+static_assert(std::is_copy_assignable_v<expected<int, every_move_may_fail_t>>);
+static_assert(not std::is_copy_assignable_v<expected<every_move_may_fail_t, every_move_may_fail_t>>);
+static_assert(not std::is_copy_assignable_v<expected<no_assignment_t, int>>);
+static_assert(not std::is_copy_assignable_v<expected<int, no_assignment_t>>);
+static_assert(not std::is_copy_assignable_v<expected<void, no_assignment_t>>);
+static_assert(std::is_copy_assignable_v<expected<void, every_move_may_fail_t>>);
+static_assert(std::is_move_assignable_v<expected<move_only_t, int>>);
+static_assert(std::is_move_assignable_v<expected<void, move_only_t>>);
+static_assert(std::is_move_assignable_v<expected<every_move_may_fail_t, int>>);
+static_assert(not std::is_move_assignable_v<expected<every_move_may_fail_t, every_move_may_fail_t>>);
+static_assert(not std::is_move_assignable_v<expected<no_assignment_t, int>>);
+static_assert(not std::is_move_assignable_v<expected<int, no_assignment_t>>);
+static_assert(not std::is_move_assignable_v<expected<void, no_assignment_t>>);
+
+// Assignment of a value and of an error.
+static_assert(std::is_assignable_v<number_t &, long>);
+static_assert(not std::is_assignable_v<number_t &, std::string>);
+static_assert(not std::is_assignable_v<expected<no_assignment_t, int> &, no_assignment_t>);
+static_assert(
+  not std::is_assignable_v<expected<every_move_may_fail_t, every_move_may_fail_t> &, every_move_may_fail_t>
+);
+static_assert(std::is_assignable_v<number_t &, unexpected<long>>);
+static_assert(std::is_assignable_v<number_t &, unexpected<long> const &>);
+static_assert(not std::is_assignable_v<number_t &, unexpected<std::string>>);
+static_assert(not std::is_assignable_v<number_t &, unexpected<std::string> const &>);
+static_assert(not std::is_assignable_v<nothing_t &, unexpected<std::string>>);
+static_assert(
+  not std::is_assignable_v<expected<every_move_may_fail_t, every_move_may_fail_t> &, unexpected<every_move_may_fail_t>>
+);
+static_assert(not std::is_assignable_v<
+              expected<every_move_may_fail_t, every_move_may_fail_t> &,
+              unexpected<every_move_may_fail_t> const &>);
+
+// emplace destroys the old object first, so it takes only a construction that cannot throw.
+static_assert(has_emplace<number_t, int>);
+static_assert(not has_emplace<number_t, std::string>);
+static_assert(not has_emplace<expected<construction_fails_t, int>, int>);
+static_assert(has_emplace<expected<from_list_t, int>, std::initializer_list<int>>);
+static_assert(not has_emplace<expected<std::vector<int>, int>, std::initializer_list<int>>);
+
+// An explicit constructor of the value or of the error stays explicit.
+static_assert(std::is_convertible_v<int, expected<long, int>>);
+static_assert(std::is_constructible_v<expected<only_from_number_t, int>, int>);
+static_assert(not std::is_convertible_v<int, expected<only_from_number_t, int>>);
+static_assert(std::is_convertible_v<unexpected<int>, number_t>);
+static_assert(std::is_constructible_v<expected<int, only_from_number_t>, unexpected<int>>);
+static_assert(not std::is_convertible_v<unexpected<int>, expected<int, only_from_number_t>>);
+static_assert(not std::is_convertible_v<unexpected<int> const &, expected<int, only_from_number_t>>);
+static_assert(std::is_constructible_v<expected<void, only_from_number_t>, unexpected<int>>);
+static_assert(not std::is_convertible_v<unexpected<int>, expected<void, only_from_number_t>>);
+static_assert(not std::is_convertible_v<unexpected<int> const &, expected<void, only_from_number_t>>);
+static_assert(std::is_convertible_v<number_t, expected<long, long>>);
+static_assert(std::is_constructible_v<expected<only_from_number_t, int>, number_t>);
+static_assert(not std::is_convertible_v<number_t, expected<only_from_number_t, int>>);
+static_assert(not std::is_convertible_v<number_t const &, expected<only_from_number_t, int>>);
+static_assert(not std::is_convertible_v<number_t, expected<int, only_from_number_t>>);
+static_assert(std::is_constructible_v<expected<void, only_from_number_t>, nothing_t>);
+static_assert(not std::is_convertible_v<nothing_t, expected<void, only_from_number_t>>);
+static_assert(not std::is_convertible_v<nothing_t const &, expected<void, only_from_number_t>>);
+
+// The copy, the move and the destructor are trivial exactly when those of both types are.
+static_assert(std::is_trivially_move_constructible_v<number_t>);
+static_assert(std::is_trivially_copy_constructible_v<nothing_t>);
+static_assert(std::is_trivially_move_constructible_v<nothing_t>);
+static_assert(std::is_trivially_destructible_v<nothing_t>);
+static_assert(not std::is_trivially_copy_constructible_v<text_t>);
+static_assert(not std::is_trivially_move_constructible_v<text_t>);
+static_assert(not std::is_trivially_destructible_v<text_t>);
+static_assert(not std::is_trivially_copy_constructible_v<expected<int, std::string>>);
+static_assert(not std::is_trivially_move_constructible_v<expected<int, std::string>>);
+static_assert(not std::is_trivially_destructible_v<expected<int, std::string>>);
+static_assert(not std::is_trivially_copy_constructible_v<expected<void, std::string>>);
+static_assert(not std::is_trivially_move_constructible_v<expected<void, std::string>>);
+static_assert(not std::is_trivially_destructible_v<expected<void, std::string>>);
+
+// noexcept follows both types.
+static_assert(std::is_nothrow_copy_constructible_v<number_t>);
+static_assert(not std::is_nothrow_copy_constructible_v<expected<int, std::string>>);
+static_assert(not std::is_nothrow_copy_constructible_v<expected<void, std::string>>);
+static_assert(not std::is_nothrow_move_constructible_v<expected<every_move_may_fail_t, int>>);
+static_assert(not std::is_nothrow_move_constructible_v<expected<int, every_move_may_fail_t>>);
+static_assert(std::is_nothrow_move_constructible_v<expected<void, std::string>>);
+static_assert(not std::is_nothrow_move_constructible_v<expected<void, every_move_may_fail_t>>);
+static_assert(std::is_nothrow_move_assignable_v<text_t>);
+static_assert(not std::is_nothrow_copy_assignable_v<text_t>);
+static_assert(not std::is_nothrow_move_assignable_v<expected<void, every_move_may_fail_t>>);
+static_assert(std::is_nothrow_default_constructible_v<number_t>);
+static_assert(not std::is_nothrow_swappable_v<expected<int, every_move_may_fail_t>>);
+static_assert(not std::is_nothrow_swappable_v<expected<void, every_move_may_fail_t>>);
+
+// The default constructor builds a value, so only the value type decides.
+static_assert(not std::is_default_constructible_v<expected<only_from_number_t, int>>);
+static_assert(std::is_default_constructible_v<expected<int, only_from_number_t>>);
+static_assert(std::is_nothrow_default_constructible_v<expected<void, only_from_number_t>>);
 
 // Relocation does not change what may throw.
 static_assert(std::is_nothrow_swappable_v<expected<relocated_t, relocated_t>>);
