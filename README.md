@@ -19,7 +19,8 @@ As `std::expected`, `expected<T, E>` with an `E` constructible from any `expecte
 
 One difference from the standard: `expected<T const, E>` whose `T` copies trivially but moves not trivially, with an `E`
 that moves trivially but copies not trivially, has a move constructor that is not trivial (the standard makes it
-trivial). The value is stored without const, so a trivial move would move a const value.
+trivial). The value is stored without const, so a defaulted move would move it with its move constructor, which
+is not trivial.
 
 ## CMake
 
@@ -117,8 +118,8 @@ auto log_result(Result const & result) -> void;
 | `void_expected_unexpected_assign.h` | `expected<void, E>` takes an `unexpected` |
 | `or_default.h` | `value_or` and `error_or` take the default |
 | `nothrow_constructible_from.h` | `emplace` builds the value without an exception |
-
 | `constructible.h` | a type is constructible from the arguments, also when its destructor may throw |
+
 The concepts of conversion need a complete `expected<U, G>`, as in the constructors that use them.
 
 License: [Boost Software License 1.0](LICENSE).
