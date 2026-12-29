@@ -231,6 +231,33 @@ struct built_may_fail_t
   ~built_may_fail_t() = default;
   };
 
+// Records the first copy: 1 from a non-const object, 2 from a const object. The move records nothing.
+struct copy_kind_t
+  {
+  int * first;
+
+  explicit copy_kind_t(int & record [[clang::lifetimebound]]) noexcept : first{&record} {}
+
+  // the test needs a constructor from a non-const object beside the copy constructor
+  // NOLINTNEXTLINE(misc-non-copyable-objects,cppcoreguidelines-special-member-functions)
+  copy_kind_t(copy_kind_t & other) noexcept : first{other.first}
+    {
+    if(*first == 0)
+      *first = 1;
+    }
+
+  copy_kind_t(copy_kind_t const & other) noexcept : first{other.first}
+    {
+    if(*first == 0)
+      *first = 2;
+    }
+
+  copy_kind_t(copy_kind_t && other) noexcept = default;
+  auto operator=(copy_kind_t const &) -> copy_kind_t & = default;
+  auto operator=(copy_kind_t &&) -> copy_kind_t & = default;
+  ~copy_kind_t() = default;
+  };
+
 // Moves, but takes no assignment, so std::swap does not take it either.
 struct no_assignment_t
   {
@@ -377,6 +404,7 @@ using expected_conformance::constant_move_may_fail_t;
 using expected_conformance::construction_fails_t;
 using expected_conformance::copy_fails_t;
 using expected_conformance::copy_is_safe_t;
+using expected_conformance::copy_kind_t;
 using expected_conformance::counted_t;
 using expected_conformance::counted_transfers_t;
 using expected_conformance::every_move_may_fail_t;
@@ -864,6 +892,22 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
         // the exception the test expects; its error is checked
         expect(exception.error().size() == 2_ul) << "size" << exception.error().size();
         }
+    };
+
+    "value() of a non-const object copies the error as a const object"_test = []
+    {
+      int first{};
+      expected<int, copy_kind_t> result{unexpect, first};
+      try
+        {
+        static_cast<void>(result.value());
+        expect(false) << "no exception";
+        }
+      catch(cxx23::bad_expected_access<copy_kind_t> const &)
+        {
+        // the exception is the result of the test
+        }
+      expect(first == 2_i) << "the first copy of the error" << first;
     };
 
     "value() of each category throws the error"_test = []

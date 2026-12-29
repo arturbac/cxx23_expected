@@ -688,7 +688,8 @@ public:
     if(has_value_) [[likely]]
       return value_;
     else
-      throw bad_access_exception{error_};
+      // as_const: the error is copied as the constraint asks, not by a constructor that takes a non-const error
+      throw bad_access_exception{std::as_const(error_)};
     }
 
   [[nodiscard]]
@@ -1508,7 +1509,11 @@ namespace detail
   constexpr auto or_else(EX && ex, F && f)
     {
     using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::forward<EX>(ex).error())>>;
-    static_assert(std::is_same_v<typename G::value_type, typename std::remove_cvref_t<EX>::value_type>);
+    static_assert(concepts::is_expected<G>, "the function of or_else returns an expected");
+    static_assert(
+      std::is_same_v<typename G::value_type, typename std::remove_cvref_t<EX>::value_type>,
+      "the function of or_else returns an expected with the same value type"
+    );
     if(ex.has_value())
       if constexpr(std::is_void_v<typename std::remove_cvref_t<EX>::value_type>)
         return G();
