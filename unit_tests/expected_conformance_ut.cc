@@ -317,6 +317,25 @@ using expected_conformance::own_swap_t;
 using expected_conformance::relocated_t;
 using expected_conformance::stays_in_place_t;
 
+// Storage without an object; the test builds it, relocates it to other storage and destroys it there.
+template<typename T>
+struct storage_t
+  {
+    union {
+    T object;
+    };
+
+  // neither the constructor nor the destructor touches the object
+  storage_t() noexcept {}  // NOLINT(modernize-use-equals-default)
+
+  storage_t(storage_t const &) = delete;
+  storage_t(storage_t &&) = delete;
+  auto operator=(storage_t const &) -> storage_t & = delete;
+  auto operator=(storage_t &&) -> storage_t & = delete;
+
+  ~storage_t() {}  // NOLINT(modernize-use-equals-default)
+  };
+
 using text_t = expected<std::string, int>;
 using number_t = expected<int, int>;
 using nothing_t = expected<void, int>;
@@ -1033,6 +1052,73 @@ suite<"expected: change of state of types that declare relocation"> const reloca
         expect(fatal(left.has_value() and not right.has_value())) << "states not swapped back";
         expect(left->value == 1_i and right.error().value == 2_i) << "a value and an error not swapped back";
         expect(living == 2_i) << "living objects after the second swap" << living;
+        }
+      expect(living == 0_i) << "living objects" << living;
+    };
+
+    "a whole expected relocates by copying the memory"_test = []
+    {
+      using both_t = expected<relocated_t, relocated_t>;
+      using error_only_t = expected<void, relocated_t>;
+      int living{};
+      storage_t<both_t> source;
+      storage_t<both_t> target;
+      std::construct_at(&source.object, std::in_place, living, 1);
+      cxx23::detail::relocate_by_memcpy(&target.object, &source.object);
+      expect(fatal(target.object.has_value())) << "the value is lost";
+      expect(target.object->value == 1_i and living == 1_i) << "value" << target.object->value << "living" << living;
+      std::destroy_at(&target.object);
+      expect(living == 0_i) << "living objects after a value" << living;
+      std::construct_at(&source.object, unexpect, living, 2);
+      cxx23::detail::relocate_by_memcpy(&target.object, &source.object);
+      expect(fatal(not target.object.has_value())) << "the error is lost";
+      expect(target.object.error().value == 2_i and living == 1_i) << "error" << target.object.error().value;
+      std::destroy_at(&target.object);
+      expect(living == 0_i) << "living objects after an error" << living;
+      storage_t<error_only_t> void_source;
+      storage_t<error_only_t> void_target;
+      std::construct_at(&void_source.object, unexpect, living, 3);
+      cxx23::detail::relocate_by_memcpy(&void_target.object, &void_source.object);
+      expect(fatal(not void_target.object.has_value())) << "the error is lost without a value type";
+      expect(void_target.object.error().value == 3_i) << "error" << void_target.object.error().value;
+      std::destroy_at(&void_target.object);
+      expect(living == 0_i) << "living objects without a value type" << living;
+    };
+
+    "swap when only one of the types declares relocation"_test = []
+    {
+      int values{};
+      int errors{};
+        {
+        expected<relocated_t, counted_t> left{std::in_place, values, 1};
+        expected<relocated_t, counted_t> right{unexpect, errors};
+        left.swap(right);
+        expect(fatal(not left.has_value() and right.has_value())) << "states not swapped, the value relocates";
+        expect(right->value == 1_i and left.error().living == &errors) << "another value or error";
+        expect(values == 1_i and errors == 1_i) << "living values" << values << "living errors" << errors;
+        }
+      expect(values == 0_i and errors == 0_i) << "living values" << values << "living errors" << errors;
+        {
+        expected<counted_t, relocated_t> left{std::in_place, values};
+        expected<counted_t, relocated_t> right{unexpect, errors, 2};
+        left.swap(right);
+        expect(fatal(not left.has_value() and right.has_value())) << "states not swapped, the error relocates";
+        expect(left.error().value == 2_i and right->living == &values) << "another value or error";
+        expect(values == 1_i and errors == 1_i) << "living values" << values << "living errors" << errors;
+        }
+      expect(values == 0_i and errors == 0_i) << "living values" << values << "living errors" << errors;
+    };
+
+    "a failed swap keeps a value that declares relocation"_test = []
+    {
+      int living{};
+        {
+        expected<relocated_t, move_fails_t> left{std::in_place, living, 5};
+        expected<relocated_t, move_fails_t> right{unexpect};
+        right.error().fails = true;
+        expect(throws<std::bad_alloc>([&left, &right] { left.swap(right); })) << "no exception";
+        expect(fatal(left.has_value() and not right.has_value())) << "the states changed";
+        expect(left->value == 5_i and living == 1_i) << "value" << left->value << "living" << living;
         }
       expect(living == 0_i) << "living objects" << living;
     };
