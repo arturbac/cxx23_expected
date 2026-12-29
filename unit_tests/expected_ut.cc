@@ -96,7 +96,10 @@ consteval auto adl_decl_trivially_relocatable(declared_false_t const *) -> bool 
 
 // a result of a comparison whose conversion to bool may throw
 struct throwing_bool_t
-  { explicit(false) operator bool() const noexcept(false); };
+  {
+  // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor) the test needs the implicit conversion of the result to bool
+  explicit(false) operator bool() const noexcept(false);
+  };
 
 // compares without throwing, but its result converts to bool by a conversion that may throw
 struct proxy_equal_t
@@ -393,7 +396,9 @@ static_assert(std::is_constructible_v<expected<int, throwing_destructor_t>, unex
 static_assert(std::is_constructible_v<expected<int, throwing_destructor_t>, unexpected<throwing_destructor_t>>);
 static_assert(std::is_copy_constructible_v<expected<void, throwing_destructor_t>>);
 static_assert(std::is_move_constructible_v<expected<void, throwing_destructor_t>>);
-static_assert(std::is_constructible_v<expected<void, throwing_destructor_t>, unexpected<throwing_destructor_t> const &>);
+static_assert(
+  std::is_constructible_v<expected<void, throwing_destructor_t>, unexpected<throwing_destructor_t> const &>
+);
 static_assert(std::is_constructible_v<expected<void, throwing_destructor_t>, unexpected<throwing_destructor_t>>);
   }  // namespace concepts_test
 
