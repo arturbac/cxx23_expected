@@ -52,6 +52,9 @@ template<typename X>
 concept has_transform_error = requires(X && x) { std::forward<X>(x).transform_error(to_number_t{}); };
 
 template<typename X>
+concept has_value_function = requires(X && x) { std::forward<X>(x).value(); };
+
+template<typename X>
 concept has_public_error_member = requires(X const & x) { x.error_; };
 
 template<typename X, typename... Args>
@@ -97,6 +100,41 @@ struct construction_fails_t
 struct move_only_t
   {
   std::unique_ptr<int> value;
+  };
+
+struct transfers_t
+  {
+  int copies;
+  int moves;
+  };
+
+// Counts its copies and moves.
+struct counted_transfers_t
+  {
+  transfers_t * transfers;
+
+  explicit counted_transfers_t(transfers_t & counter [[clang::lifetimebound]]) noexcept : transfers{&counter} {}
+
+  counted_transfers_t(counted_transfers_t const & other) : transfers{other.transfers} { ++transfers->copies; }
+
+  counted_transfers_t(counted_transfers_t && other) noexcept : transfers{other.transfers} { ++transfers->moves; }
+
+  auto operator=(counted_transfers_t const &) -> counted_transfers_t & = default;
+  auto operator=(counted_transfers_t &&) noexcept -> counted_transfers_t & = default;
+
+  ~counted_transfers_t() = default;
+  };
+
+// Copies and moves, but not from a const temporary.
+struct no_const_move_t
+  {
+  no_const_move_t() = default;
+  no_const_move_t(no_const_move_t const &) = default;
+  no_const_move_t(no_const_move_t &&) = default;
+  no_const_move_t(no_const_move_t const &&) = delete;
+  auto operator=(no_const_move_t const &) -> no_const_move_t & = default;
+  auto operator=(no_const_move_t &&) -> no_const_move_t & = default;
+  ~no_const_move_t() = default;
   };
 
 // Counts the living objects; the move does not fail.
@@ -307,15 +345,18 @@ using expected_conformance::construction_fails_t;
 using expected_conformance::copy_fails_t;
 using expected_conformance::copy_is_safe_t;
 using expected_conformance::counted_t;
+using expected_conformance::counted_transfers_t;
 using expected_conformance::every_move_may_fail_t;
 using expected_conformance::from_list_t;
 using expected_conformance::move_fails_t;
 using expected_conformance::move_only_t;
 using expected_conformance::no_assignment_t;
+using expected_conformance::no_const_move_t;
 using expected_conformance::only_from_number_t;
 using expected_conformance::own_swap_t;
 using expected_conformance::relocated_t;
 using expected_conformance::stays_in_place_t;
+using expected_conformance::transfers_t;
 
 // Storage without an object; the test builds it, relocates it to other storage and destroys it there.
 template<typename T>
@@ -404,6 +445,24 @@ static_assert(not has_transform_error<expected<move_only_t, int> &>);
 static_assert(not has_transform_error<expected<move_only_t, int> const &>);
 static_assert(has_transform_error<expected<int, int> const>);
 static_assert(has_transform_error<expected<void, move_only_t> const>);
+
+// value() throws an exception with the error and an exception has to copy: no category takes an error that only moves.
+static_assert(has_value_function<expected<move_only_t, int>>);
+static_assert(has_value_function<expected<int, int> &>);
+static_assert(has_value_function<expected<int, int> const &>);
+static_assert(has_value_function<expected<int, int>>);
+static_assert(has_value_function<expected<int, int> const>);
+static_assert(not has_value_function<expected<int, move_only_t> &>);
+static_assert(not has_value_function<expected<int, move_only_t> const &>);
+static_assert(not has_value_function<expected<int, move_only_t>>);
+static_assert(not has_value_function<expected<int, move_only_t> const>);
+static_assert(has_value_function<expected<int, no_const_move_t>>);
+// a const temporary whose error cannot be built from E const && takes value() const & and copies the error
+static_assert(std::is_same_v<decltype(std::declval<expected<int, no_const_move_t> const>().value()), int const &>);
+static_assert(has_value_function<expected<void, int> const &>);
+static_assert(has_value_function<expected<void, int>>);
+static_assert(not has_value_function<expected<void, move_only_t> const &>);
+static_assert(not has_value_function<expected<void, move_only_t>>);
 
 // The error of the exception is reached only through error().
 static_assert(not has_public_error_member<cxx23::bad_expected_access<int>>);
@@ -787,15 +846,31 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
 
     "value() of a temporary moves the error to the exception"_test = []
     {
+      transfers_t with_value{};
       try
         {
-        static_cast<void>(expected<int, move_only_t>{unexpect, std::make_unique<int>(3)}.value());
+        static_cast<void>(expected<int, counted_transfers_t>{unexpect, with_value}.value());
         expect(false) << "no exception";
         }
-      catch(cxx23::bad_expected_access<move_only_t> const & exception)
+      catch(cxx23::bad_expected_access<counted_transfers_t> const & exception)
         {
-        expect(*exception.error().value == 3_i) << "error" << *exception.error().value;
+        expect(exception.error().transfers == &with_value) << "another error";
         }
+      expect(with_value.copies == 0_i) << "copies" << with_value.copies;
+      expect(with_value.moves > 0_i) << "moves" << with_value.moves;
+
+      transfers_t without_value{};
+      try
+        {
+        expected<void, counted_transfers_t>{unexpect, without_value}.value();
+        expect(false) << "no exception";
+        }
+      catch(cxx23::bad_expected_access<counted_transfers_t> const & exception)
+        {
+        expect(exception.error().transfers == &without_value) << "another error";
+        }
+      expect(without_value.copies == 0_i) << "copies" << without_value.copies;
+      expect(without_value.moves > 0_i) << "moves" << without_value.moves;
     };
 
     "value() without a value"_test = []

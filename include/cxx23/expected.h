@@ -692,9 +692,10 @@ public:
       throw bad_access_exception{error_};
     }
 
+  // an exception is copied when somebody asks for it, so value() needs an error that copies, also when it moves it
   [[nodiscard]]
   constexpr auto value() && [[clang::lifetimebound]] -> value_type &&
-    requires(error_copy_constructible or error_move_constructible)
+    requires error_copy_constructible and error_move_constructible
     {
     if(has_value_) [[likely]]
       return std::move(value_);
@@ -704,7 +705,7 @@ public:
 
   [[nodiscard]]
   constexpr auto value() const && [[clang::lifetimebound]] -> value_type const &&
-    requires(error_copy_constructible or error_move_constructible)
+    requires error_copy_constructible and error_const_move_constructible
     {
     if(has_value_) [[likely]]
       return std::move(value_);
@@ -1190,8 +1191,9 @@ public:
       throw bad_access_exception{error_};
     }
 
+  // an exception is copied when somebody asks for it, so value() needs an error that copies, also when it moves it
   constexpr void value() &&
-    requires(error_copy_constructible or error_move_constructible)
+    requires error_copy_constructible and error_move_constructible
     {
     if(not has_value_) [[unlikely]]
       throw bad_access_exception{std::move(error_)};
