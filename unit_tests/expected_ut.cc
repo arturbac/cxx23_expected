@@ -1,6 +1,7 @@
 #include <cxx23/expected.h>
 #include <unit_test_core.h>
 #include <any>
+#include <concepts>
 #include <string>
 
 // the version of the interface that libraries check with static_assert
@@ -365,6 +366,35 @@ static_assert(concepts::nothrow_constructible_from<int, long>);
 static_assert(concepts::nothrow_constructible_from<std::string>);
 static_assert(not concepts::nothrow_constructible_from<std::string, char const *>);
 static_assert(not concepts::nothrow_constructible_from<int, no_equal_t>);
+
+// a copy and a move that are not trivial and a destructor that may throw: std::constructible_from rejects such a type,
+// std::expected accepts it
+struct throwing_destructor_t
+  {
+  throwing_destructor_t(throwing_destructor_t const &) noexcept;
+  throwing_destructor_t(throwing_destructor_t &&) noexcept;
+  auto operator=(throwing_destructor_t const &) noexcept -> throwing_destructor_t &;
+  auto operator=(throwing_destructor_t &&) noexcept -> throwing_destructor_t &;
+  // NOLINTNEXTLINE(cppcoreguidelines-noexcept-destructor) the test needs a destructor that may throw
+  ~throwing_destructor_t() noexcept(false);
+  };
+
+static_assert(concepts::constructible<std::string, char const *>);
+static_assert(concepts::constructible<throwing_destructor_t, throwing_destructor_t const &>);
+static_assert(not std::constructible_from<throwing_destructor_t, throwing_destructor_t const &>);
+static_assert(not concepts::constructible<int, no_equal_t>);
+static_assert(not concepts::constructible<not_movable_t, not_movable_t>);
+
+static_assert(std::is_copy_constructible_v<expected<throwing_destructor_t, int>>);
+static_assert(std::is_move_constructible_v<expected<throwing_destructor_t, int>>);
+static_assert(std::is_copy_constructible_v<expected<int, throwing_destructor_t>>);
+static_assert(std::is_move_constructible_v<expected<int, throwing_destructor_t>>);
+static_assert(std::is_constructible_v<expected<int, throwing_destructor_t>, unexpected<throwing_destructor_t> const &>);
+static_assert(std::is_constructible_v<expected<int, throwing_destructor_t>, unexpected<throwing_destructor_t>>);
+static_assert(std::is_copy_constructible_v<expected<void, throwing_destructor_t>>);
+static_assert(std::is_move_constructible_v<expected<void, throwing_destructor_t>>);
+static_assert(std::is_constructible_v<expected<void, throwing_destructor_t>, unexpected<throwing_destructor_t> const &>);
+static_assert(std::is_constructible_v<expected<void, throwing_destructor_t>, unexpected<throwing_destructor_t>>);
   }  // namespace concepts_test
 
 namespace relocation_test

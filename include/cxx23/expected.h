@@ -29,6 +29,7 @@
 #include <cxx23/concepts/both_trivially_copy_constructible.h>
 #include <cxx23/concepts/both_trivially_destructible.h>
 #include <cxx23/concepts/both_trivially_move_constructible.h>
+#include <cxx23/concepts/constructible.h>
 #include <cxx23/concepts/converts_from_expected.h>
 #include <cxx23/concepts/equal_as_bool.h>
 #include <cxx23/concepts/error_operand.h>
@@ -277,8 +278,6 @@ public:
 private:
   using bad_access_exception = bad_expected_access<std::decay_t<error_type>>;
 
-  // a const && gives T const && and E const &&: the operations of a const rvalue ask for std::constructible_from<X, X
-  // const>, a construction from them, not for a move
   static constexpr bool value_nothrow_copy_constructible = std::is_nothrow_copy_constructible_v<value_type>;
   static constexpr bool value_nothrow_copy_assignable = std::is_nothrow_copy_assignable_v<value_type>;
   static constexpr bool value_nothrow_move_constructible = std::is_nothrow_move_constructible_v<value_type>;
@@ -292,7 +291,6 @@ private:
 
   static constexpr bool both_are_nothrow_move_constructible
     = value_nothrow_move_constructible and error_nothrow_move_constructible;
-
 
     // T may be const (C++23); the member is not, like in libstdc++, so std::construct_at and the relocation take its
     // address; the access returns T, so the value stays const for the user. A move takes the value as T &&, so a const
@@ -343,7 +341,7 @@ public:
   constexpr expected(expected const & rh) noexcept(
     value_nothrow_copy_constructible and error_nothrow_copy_constructible
   )
-    requires std::constructible_from<T, T const &> and std::constructible_from<E, E const &>
+    requires concepts::constructible<T, T const &> and concepts::constructible<E, E const &>
              and (not concepts::both_trivially_copy_constructible<T, E>)
       : has_value_(rh.has_value_)
     {
@@ -358,7 +356,7 @@ public:
   = default;
 
   constexpr expected(expected && rh) noexcept(both_are_nothrow_move_constructible)
-    requires std::constructible_from<T, T> and std::constructible_from<E, E>
+    requires concepts::constructible<T, T> and concepts::constructible<E, E>
              and (not concepts::both_trivially_move_constructible<T, E>)
       : has_value_(rh.has_value_)
     {
@@ -414,7 +412,7 @@ public:
     }
 
   template<typename... Args>
-    requires std::constructible_from<value_type, Args...>
+    requires concepts::constructible<value_type, Args...>
   constexpr explicit expected(std::in_place_t, Args &&... args) noexcept(std::is_nothrow_constructible_v<value_type, Args...>) :
       has_value_{true}
     {
@@ -422,14 +420,14 @@ public:
     }
 
   template<typename U, typename... Args>
-    requires std::constructible_from<value_type, std::initializer_list<U> &, Args...>
+    requires concepts::constructible<value_type, std::initializer_list<U> &, Args...>
   constexpr explicit expected(std::in_place_t, std::initializer_list<U> il, Args &&... args) : has_value_{true}
     {
     std::construct_at(std::addressof(value_), il, std::forward<Args>(args)...);
     }
 
   template<typename... Args>
-    requires std::constructible_from<error_type, Args...>
+    requires concepts::constructible<error_type, Args...>
   constexpr explicit expected(unexpect_t, Args &&... args) noexcept(std::is_nothrow_constructible_v<error_type, Args...>) :
       has_value_{}
     {
@@ -437,21 +435,21 @@ public:
     }
 
   template<typename U, typename... Args>
-    requires std::constructible_from<error_type, std::initializer_list<U> &, Args...>
+    requires concepts::constructible<error_type, std::initializer_list<U> &, Args...>
   constexpr explicit expected(unexpect_t, std::initializer_list<U> il, Args &&... args) : has_value_{}
     {
     std::construct_at(std::addressof(error_), il, std::forward<Args>(args)...);
     }
 
   template<typename G>
-    requires std::constructible_from<E, G const &>
+    requires concepts::constructible<E, G const &>
   constexpr explicit(not std::is_convertible_v<G const &, error_type>) expected(unexpected<G> const & e) : has_value_{}
     {
     std::construct_at(std::addressof(error_), e.error());
     }
 
   template<typename G>
-    requires std::constructible_from<E, G>
+    requires concepts::constructible<E, G>
   constexpr explicit(not std::is_convertible_v<G, E>) expected(unexpected<G> && e) : has_value_{}
     { std::construct_at(std::addressof(error_), std::move(e).error()); }
 
@@ -673,7 +671,7 @@ public:
 
   [[nodiscard]]
   constexpr auto value() & [[clang::lifetimebound]] -> value_type &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     if(has_value_) [[likely]]
       return value_;
@@ -684,7 +682,7 @@ public:
 
   [[nodiscard]]
   constexpr auto value() const & [[clang::lifetimebound]] -> value_type const &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     if(has_value_) [[likely]]
       return value_;
@@ -695,7 +693,7 @@ public:
   // an exception is copied when somebody asks for it, so value() needs an error that copies, also when it moves it
   [[nodiscard]]
   constexpr auto value() && [[clang::lifetimebound]] -> value_type &&
-    requires std::constructible_from<E, E const &> and std::constructible_from<E, E>
+    requires concepts::constructible<E, E const &> and concepts::constructible<E, E>
     {
     if(has_value_) [[likely]]
       return std::move(value_);
@@ -703,9 +701,11 @@ public:
       throw bad_access_exception{std::move(error_)};
     }
 
+  // a const && gives T const && and E const &&: the operations of a const rvalue ask for concepts::constructible<X, X
+  // const>, a construction from them, not for a move
   [[nodiscard]]
   constexpr auto value() const && [[clang::lifetimebound]] -> value_type const &&
-    requires std::constructible_from<E, E const &> and std::constructible_from<E, E const>
+    requires concepts::constructible<E, E const &> and concepts::constructible<E, E const>
     {
     if(has_value_) [[likely]]
       return std::move(value_);
@@ -787,112 +787,112 @@ public:
 
   template<typename F>
   constexpr auto and_then(F && f) &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     return detail::and_then(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto and_then(F && f) const &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     return detail::and_then(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto and_then(F && f) &&
-    requires std::constructible_from<E, E>
+    requires concepts::constructible<E, E>
     {
     return detail::and_then(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto and_then(F && f) const &&
-    requires std::constructible_from<E, E const>
+    requires concepts::constructible<E, E const>
     {
     return detail::and_then(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform(F && f) &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     return detail::transform(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform(F && f) const &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     return detail::transform(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform(F && f) &&
-    requires std::constructible_from<E, E>
+    requires concepts::constructible<E, E>
     {
     return detail::transform(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform(F && f) const &&
-    requires std::constructible_from<E, E const>
+    requires concepts::constructible<E, E const>
     {
     return detail::transform(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto or_else(F && f) &
-    requires std::constructible_from<T, T const &>
+    requires concepts::constructible<T, T const &>
     {
     return detail::or_else(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto or_else(F && f) const &
-    requires std::constructible_from<T, T const &>
+    requires concepts::constructible<T, T const &>
     {
     return detail::or_else(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto or_else(F && f) &&
-    requires std::constructible_from<T, T>
+    requires concepts::constructible<T, T>
     {
     return detail::or_else(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto or_else(F && f) const &&
-    requires std::constructible_from<T, T const>
+    requires concepts::constructible<T, T const>
     {
     return detail::or_else(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform_error(F && f) &
-    requires std::constructible_from<T, T const &>
+    requires concepts::constructible<T, T const &>
     {
     return detail::transform_error(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform_error(F && f) const &
-    requires std::constructible_from<T, T const &>
+    requires concepts::constructible<T, T const &>
     {
     return detail::transform_error(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform_error(F && f) &&
-    requires std::constructible_from<T, T>
+    requires concepts::constructible<T, T>
     {
     return detail::transform_error(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform_error(F && f) const &&
-    requires std::constructible_from<T, T const>
+    requires concepts::constructible<T, T const>
     {
     return detail::transform_error(std::move(*this), std::forward<F>(f));
     }
@@ -1034,7 +1034,7 @@ public:
   = default;
 
   constexpr expected(expected const & rh) noexcept(error_nothrow_copy_constructible)
-    requires std::constructible_from<E, E const &> and (not concepts::both_trivially_copy_constructible<T, E>)
+    requires concepts::constructible<E, E const &> and (not concepts::both_trivially_copy_constructible<T, E>)
       : has_value_(rh.has_value_)
     {
     if(not has_value_) [[unlikely]]
@@ -1046,7 +1046,7 @@ public:
   = default;
 
   constexpr expected(expected && rh) noexcept(error_nothrow_move_constructible)
-    requires std::constructible_from<E, E> and (not concepts::both_trivially_move_constructible<T, E>)
+    requires concepts::constructible<E, E> and (not concepts::both_trivially_move_constructible<T, E>)
       : has_value_(rh.has_value_)
     {
     if(not has_value_) [[unlikely]]
@@ -1081,7 +1081,7 @@ public:
     }
 
   template<typename... Args>
-    requires std::constructible_from<error_type, Args...>
+    requires concepts::constructible<error_type, Args...>
   constexpr explicit expected(unexpect_t, Args &&... args) noexcept(std::is_nothrow_constructible_v<error_type, Args...>) :
       has_value_{}
     {
@@ -1089,14 +1089,14 @@ public:
     }
 
   template<typename U, typename... Args>
-    requires std::constructible_from<error_type, std::initializer_list<U> &, Args...>
+    requires concepts::constructible<error_type, std::initializer_list<U> &, Args...>
   constexpr explicit expected(unexpect_t, std::initializer_list<U> il, Args &&... args) : has_value_{}
     {
     std::construct_at(std::addressof(error_), il, std::forward<Args>(args)...);
     }
 
   template<typename G>
-    requires std::constructible_from<E, G const &>
+    requires concepts::constructible<E, G const &>
   inline constexpr explicit(not std::is_convertible_v<G const &, error_type>) expected(unexpected<G> const & e) :
       has_value_{}
     {
@@ -1104,7 +1104,7 @@ public:
     }
 
   template<typename G>
-    requires std::constructible_from<E, G>
+    requires concepts::constructible<E, G>
   constexpr explicit(not std::is_convertible_v<G, E>) expected(unexpected<G> && e) : has_value_{}
     { std::construct_at(std::addressof(error_), std::move(e).error()); }
 
@@ -1189,7 +1189,7 @@ public:
     }
 
   constexpr void value() const &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     if(not has_value_) [[unlikely]]
       throw bad_access_exception{error_};
@@ -1197,7 +1197,7 @@ public:
 
   // an exception is copied when somebody asks for it, so value() needs an error that copies, also when it moves it
   constexpr void value() &&
-    requires std::constructible_from<E, E const &> and std::constructible_from<E, E>
+    requires concepts::constructible<E, E const &> and concepts::constructible<E, E>
     {
     if(not has_value_) [[unlikely]]
       throw bad_access_exception{std::move(error_)};
@@ -1253,56 +1253,56 @@ public:
 
   template<typename F>
   constexpr auto and_then(F && f) &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     return detail::and_then(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto and_then(F && f) const &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     return detail::and_then(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto and_then(F && f) &&
-    requires std::constructible_from<E, E>
+    requires concepts::constructible<E, E>
     {
     return detail::and_then(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto and_then(F && f) const &&
-    requires std::constructible_from<E, E const>
+    requires concepts::constructible<E, E const>
     {
     return detail::and_then(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform(F && f) &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     return detail::transform(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform(F && f) const &
-    requires std::constructible_from<E, E const &>
+    requires concepts::constructible<E, E const &>
     {
     return detail::transform(*this, std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform(F && f) &&
-    requires std::constructible_from<E, E>
+    requires concepts::constructible<E, E>
     {
     return detail::transform(std::move(*this), std::forward<F>(f));
     }
 
   template<typename F>
   constexpr auto transform(F && f) const &&
-    requires std::constructible_from<E, E const>
+    requires concepts::constructible<E, E const>
     {
     return detail::transform(std::move(*this), std::forward<F>(f));
     }

@@ -56,6 +56,7 @@ set(CXX23_EXPECTED_HEADERS
     cxx23/concepts/both_trivially_copy_constructible.h
     cxx23/concepts/both_trivially_destructible.h
     cxx23/concepts/both_trivially_move_constructible.h
+    cxx23/concepts/constructible.h
     cxx23/concepts/converts_from_expected.h
     cxx23/concepts/equal_as_bool.h
     cxx23/concepts/error_operand.h

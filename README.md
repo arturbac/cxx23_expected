@@ -118,6 +118,7 @@ auto log_result(Result const & result) -> void;
 | `or_default.h` | `value_or` and `error_or` take the default |
 | `nothrow_constructible_from.h` | `emplace` builds the value without an exception |
 
+| `constructible.h` | a type is constructible from the arguments, also when its destructor may throw |
 The concepts of conversion need a complete `expected<U, G>`, as in the constructors that use them.
 
 License: [Boost Software License 1.0](LICENSE).
