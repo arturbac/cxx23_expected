@@ -205,6 +205,32 @@ struct copy_is_safe_t
   ~copy_is_safe_t() = default;
   };
 
+// Built from a number, which fails for a negative one; the copy never fails, every move does. The const assignment from
+// a number lets a const value of expected take a number. mutable: the const operator changes the object
+struct built_may_fail_t
+  {
+  mutable int value;
+
+  explicit built_may_fail_t(int number) noexcept(false) : value{number} { fail_when(number < 0); }
+
+  built_may_fail_t(built_may_fail_t const & other) noexcept = default;
+
+  built_may_fail_t(built_may_fail_t && other) noexcept(false) : value{other.value} { fail_when(true); }
+
+  auto operator=(built_may_fail_t const &) -> built_may_fail_t & = delete;
+  auto operator=(built_may_fail_t &&) -> built_may_fail_t & = delete;
+
+  // the test needs an assignment of a const object, so the operator is const and returns a const reference
+  // NOLINTNEXTLINE(misc-unconventional-assign-operator)
+  auto operator=(int number) const noexcept -> built_may_fail_t const &
+    {
+    value = number;
+    return *this;
+    }
+
+  ~built_may_fail_t() = default;
+  };
+
 // Moves, but takes no assignment, so std::swap does not take it either.
 struct no_assignment_t
   {
@@ -346,6 +372,7 @@ constexpr auto in_each_category(X const & source, auto const & operation, int fi
   }
 
 using expected_conformance::assignment_fails_t;
+using expected_conformance::built_may_fail_t;
 using expected_conformance::constant_move_may_fail_t;
 using expected_conformance::construction_fails_t;
 using expected_conformance::copy_fails_t;
@@ -795,6 +822,19 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
       expect(target->value == 5_i) << "value" << target->value;
       target = unexpected<move_fails_t>{std::in_place};
       expect(not target.has_value()) << "no error";
+    };
+
+    "an assignment of a value in place of an error builds a const value aside and copies it"_test = []
+    {
+      expected<built_may_fail_t const, move_fails_t> target{unexpect};
+      target = 5;
+      expect(fatal(target.has_value())) << "no value";
+      expect(target->value == 5_i) << "value" << target->value;
+      target = 6;
+      expect(target->value == 6_i) << "value after the const assignment" << target->value;
+      expected<built_may_fail_t const, move_fails_t> failing{unexpect};
+      expect(throws<std::bad_alloc>([&failing] { failing = -1; })) << "no exception";
+      expect(not failing.has_value()) << "the error is lost";
     };
 
     "assignment of an error that fails"_test = []

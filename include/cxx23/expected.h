@@ -471,24 +471,26 @@ public:
     }
 
 private:
-  // old_type is the declared type of the old object: a const value is kept without const, but it is copied out of the
-  // way and back, as the constraints of the assignment ask about the copy of a const value
-  // without concepts: a private helper of the assignments, whose constraints ask for the construction of ET from A and
-  // for the move of old_type; ET and EU are the types in the storage, never const
-  template<typename old_type, typename ET, typename EU, typename A>
+  // new_type and old_type are the declared types of the new and the old object: a const value is kept without const,
+  // but the branches ask about the declared type as reinit-expected of the standard does, so a const value whose copy
+  // does not throw is built in a temporary and copied in, and it is copied out of the way and back
+  // without concepts: a private helper of the assignments, whose constraints ask for the construction of new_type from
+  // A and for the move of new_type or old_type; ET and EU are the types in the storage, never const
+  template<typename new_type, typename old_type, typename ET, typename EU, typename A>
   static constexpr void
-    reinit_expected(ET * new_value, EU * old_value, A && arg) noexcept(std::is_nothrow_constructible_v<ET, A>)
+    reinit_expected(ET * new_value, EU * old_value, A && arg) noexcept(std::is_nothrow_constructible_v<new_type, A>)
     {
-    if constexpr(std::is_nothrow_constructible_v<ET, A>)
+    if constexpr(std::is_nothrow_constructible_v<new_type, A>)
       {
       std::destroy_at(old_value);
       std::construct_at(new_value, std::forward<A>(arg));
       }
-    else if constexpr(std::is_nothrow_move_constructible_v<ET>)
+    else if constexpr(std::is_nothrow_move_constructible_v<new_type>)
       {
-      ET tmp(std::forward<A>(arg));
+      new_type tmp(std::forward<A>(arg));
       std::destroy_at(old_value);
-      std::construct_at(new_value, std::move(tmp));
+      // new_type &&: a const value is copied, a value without const is moved
+      std::construct_at(new_value, static_cast<new_type &&>(tmp));
       }
     else
       {
@@ -521,7 +523,9 @@ private:
       declared_value() = std::forward<other_value_type>(v);
     else
       {
-      reinit_expected<error_type>(std::addressof(value_), std::addressof(error_), std::forward<other_value_type>(v));
+      reinit_expected<value_type, error_type>(
+        std::addressof(value_), std::addressof(error_), std::forward<other_value_type>(v)
+      );
       has_value_ = true;
       }
     }
@@ -534,7 +538,9 @@ private:
     {
     if(has_value_)
       {
-      reinit_expected<value_type>(std::addressof(error_), std::addressof(value_), std::forward<other_error_type>(v));
+      reinit_expected<error_type, value_type>(
+        std::addressof(error_), std::addressof(value_), std::forward<other_error_type>(v)
+      );
       has_value_ = false;
       }
     else
