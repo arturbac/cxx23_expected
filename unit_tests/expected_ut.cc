@@ -269,6 +269,63 @@ static_assert(not concepts::value_equal_as_bool<int, no_equal_t>);
 static_assert(concepts::void_expected_equal_as_bool<int, void, long>);
 static_assert(not concepts::void_expected_equal_as_bool<int, int, int>);
 static_assert(not concepts::void_expected_equal_as_bool<int, void, no_equal_t>);
+
+// copies, moves and assigns, but each of them may throw
+struct throwing_copyable_t
+  {
+  throwing_copyable_t(throwing_copyable_t const &) noexcept(false);
+  throwing_copyable_t(throwing_copyable_t &&) noexcept(false);
+  auto operator=(throwing_copyable_t const &) noexcept(false) -> throwing_copyable_t &;
+  auto operator=(throwing_copyable_t &&) noexcept(false) -> throwing_copyable_t &;
+  ~throwing_copyable_t() = default;
+  };
+
+static_assert(concepts::expected_copy_assign<int, int>);
+static_assert(concepts::expected_copy_assign<std::string, int>);
+static_assert(concepts::expected_copy_assign<throwing_copyable_t, int>);
+static_assert(not concepts::expected_copy_assign<throwing_copyable_t, throwing_copyable_t>);
+static_assert(not concepts::expected_copy_assign<throwing_move_t, int>);
+static_assert(not concepts::expected_copy_assign<int, not_movable_t>);
+static_assert(not concepts::expected_copy_assign<int const, int>);
+
+static_assert(concepts::expected_move_assign<int, int>);
+static_assert(concepts::expected_move_assign<throwing_move_t, int>);
+static_assert(not concepts::expected_move_assign<throwing_move_t, throwing_move_t>);
+static_assert(not concepts::expected_move_assign<not_movable_t, int>);
+static_assert(not concepts::expected_move_assign<int const, int>);
+
+static_assert(concepts::expected_value_assign<int, int, long>);
+static_assert(concepts::expected_value_assign<throwing_copyable_t, int, throwing_copyable_t const &>);
+static_assert(
+  not concepts::expected_value_assign<throwing_copyable_t, throwing_copyable_t, throwing_copyable_t const &>
+);
+static_assert(not concepts::expected_value_assign<int, int, expected<int, int>>);
+static_assert(not concepts::expected_value_assign<int, int, unexpected<int>>);
+static_assert(not concepts::expected_value_assign<int const, int, int>);
+static_assert(not concepts::expected_value_assign<int, int, no_equal_t>);
+
+static_assert(concepts::expected_unexpected_assign<int, int, long const &>);
+static_assert(concepts::expected_unexpected_assign<int, int, long>);
+static_assert(concepts::expected_unexpected_assign<int, throwing_copyable_t, throwing_copyable_t const &>);
+static_assert(
+  not concepts::expected_unexpected_assign<throwing_copyable_t, throwing_copyable_t, throwing_copyable_t const &>
+);
+static_assert(not concepts::expected_unexpected_assign<int, int, no_equal_t>);
+static_assert(not concepts::expected_unexpected_assign<int, int const, int>);
+
+static_assert(concepts::void_expected_copy_assign<int>);
+static_assert(not concepts::void_expected_copy_assign<throwing_move_t>);
+static_assert(not concepts::void_expected_copy_assign<not_movable_t>);
+static_assert(not concepts::void_expected_copy_assign<int const>);
+
+static_assert(concepts::void_expected_move_assign<int>);
+static_assert(concepts::void_expected_move_assign<throwing_move_t>);
+static_assert(not concepts::void_expected_move_assign<not_movable_t>);
+static_assert(not concepts::void_expected_move_assign<int const>);
+
+static_assert(concepts::void_expected_unexpected_assign<int, long const &>);
+static_assert(not concepts::void_expected_unexpected_assign<int, no_equal_t>);
+static_assert(not concepts::void_expected_unexpected_assign<int const, int>);
   }  // namespace concepts_test
 
 namespace relocation_test

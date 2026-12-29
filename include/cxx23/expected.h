@@ -28,10 +28,14 @@
 #include <cxx23/expected_fwd.h>
 #include <cxx23/concepts/equal_as_bool.h>
 #include <cxx23/concepts/expected_constraint.h>
+#include <cxx23/concepts/expected_copy_assign.h>
 #include <cxx23/concepts/expected_conv_constr.h>
 #include <cxx23/concepts/expected_copy_conv_constr.h>
 #include <cxx23/concepts/expected_equal_as_bool.h>
+#include <cxx23/concepts/expected_move_assign.h>
 #include <cxx23/concepts/expected_move_conv_constr.h>
+#include <cxx23/concepts/expected_unexpected_assign.h>
+#include <cxx23/concepts/expected_value_assign.h>
 #include <cxx23/concepts/expected_value_constr.h>
 #include <cxx23/concepts/explicit_trivially_relocatable.h>
 #include <cxx23/concepts/is_expected.h>
@@ -44,9 +48,12 @@
 #include <cxx23/concepts/unexpected_error_constr.h>
 #include <cxx23/concepts/value_equal_as_bool.h>
 #include <cxx23/concepts/value_operand.h>
+#include <cxx23/concepts/void_expected_copy_assign.h>
 #include <cxx23/concepts/void_expected_copy_conv_constr.h>
 #include <cxx23/concepts/void_expected_equal_as_bool.h>
+#include <cxx23/concepts/void_expected_move_assign.h>
 #include <cxx23/concepts/void_expected_move_conv_constr.h>
+#include <cxx23/concepts/void_expected_unexpected_assign.h>
 #include <cxx23/detail/error_from_invoke_t.h>
 #include <cxx23/detail/expected_from_invoke_t.h>
 #include <cxx23/detail/relocate_by_memcpy.h>
@@ -560,10 +567,7 @@ public:
     value_nothrow_copy_assignable and value_nothrow_copy_constructible and error_nothrow_copy_assignable
     and error_nothrow_copy_constructible
   )
-    requires(
-      value_copy_assignable and value_copy_constructible and error_copy_assignable and error_copy_constructible
-      and (value_nothrow_move_constructible or error_nothrow_move_constructible)
-    )
+    requires concepts::expected_copy_assign<T, E>
     {
     if(has_value_ and rh.has_value())
       declared_value() = rh.value_;
@@ -580,10 +584,7 @@ public:
     value_nothrow_move_assignable and value_nothrow_move_constructible and error_nothrow_move_assignable
     and error_nothrow_move_constructible
   )
-    requires(
-      value_move_constructible and value_move_assignable and error_move_constructible and error_move_assignable
-      and (value_nothrow_move_constructible or error_nothrow_move_constructible)
-    )
+    requires concepts::expected_move_assign<T, E>
     {
     if(has_value_ and rh.has_value())
       declared_value() = static_cast<value_type &&>(rh.value_);
@@ -599,11 +600,7 @@ public:
   // without const, as in C++26: a braced value of a const T is moved
   template<typename Up = std::remove_cv_t<value_type>>
   constexpr auto operator=(Up && v) -> expected &
-    requires(
-      not std::is_same_v<expected, std::remove_cvref_t<Up>> and not concepts::is_unexpected<std::remove_cvref_t<Up>>
-      and std::is_constructible_v<value_type, Up> and std::is_assignable_v<value_type &, Up>
-      and (std::is_nothrow_constructible_v<value_type, Up> or value_nothrow_move_constructible or error_nothrow_move_constructible)
-    )
+    requires concepts::expected_value_assign<T, E, Up>
     {
     if(has_value_)
       declared_value() = std::forward<Up>(v);
@@ -613,9 +610,7 @@ public:
     }
 
   template<typename other_error>
-    requires std::is_constructible_v<error_type, other_error const &>
-             and std::is_assignable_v<error_type &, other_error const &>
-             and (std::is_nothrow_constructible_v<error_type, other_error const &> or value_nothrow_move_constructible or error_nothrow_move_constructible)
+    requires concepts::expected_unexpected_assign<T, E, other_error const &>
   constexpr auto operator=(unexpected<other_error> const & e) -> expected &
     {
     assign_unexpected(e.error());
@@ -623,8 +618,7 @@ public:
     }
 
   template<typename other_error>
-    requires std::is_constructible_v<error_type, other_error> and std::is_assignable_v<error_type &, other_error>
-             and (std::is_nothrow_constructible_v<error_type, other_error> or value_nothrow_move_constructible or error_nothrow_move_constructible)
+    requires concepts::expected_unexpected_assign<T, E, other_error>
   constexpr auto operator=(unexpected<other_error> && e) -> expected &
     {
     assign_unexpected(std::move(e).error());
@@ -1147,9 +1141,10 @@ private:
 public:
   auto operator=(expected const &) -> expected & = delete;
 
-  constexpr auto operator=(expected const & rh
-  ) noexcept(error_nothrow_copy_constructible and error_nothrow_copy_assignable) -> expected &
-    requires error_copy_constructible and error_copy_assignable
+  constexpr auto
+    operator=(expected const & rh) noexcept(error_nothrow_copy_constructible and error_nothrow_copy_assignable)
+      -> expected &
+    requires concepts::void_expected_copy_assign<E>
     {
     if(rh.has_value_)
       emplace();
@@ -1160,7 +1155,7 @@ public:
 
   constexpr auto operator=(expected && rh) noexcept(error_nothrow_move_constructible and error_nothrow_move_assignable)
     -> expected &
-    requires error_move_constructible and error_move_assignable
+    requires concepts::void_expected_move_assign<E>
     {
     if(rh.has_value_)
       emplace();
@@ -1170,7 +1165,7 @@ public:
     }
 
   template<typename G>
-    requires std::is_constructible_v<error_type, G const &> and std::is_assignable_v<error_type &, G const &>
+    requires concepts::void_expected_unexpected_assign<E, G const &>
   constexpr auto operator=(unexpected<G> const & ux) -> expected &
     {
     assign_unexpected(ux.error());
@@ -1178,7 +1173,7 @@ public:
     }
 
   template<typename G>
-    requires std::is_constructible_v<error_type, G> and std::is_assignable_v<error_type &, G>
+    requires concepts::void_expected_unexpected_assign<E, G>
   constexpr auto operator=(unexpected<G> && ux) -> expected &
     {
     assign_unexpected(std::move(ux).error());
