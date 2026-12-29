@@ -300,6 +300,8 @@ private:
   // the defaulted constructor moves the stored value, which has no const; a const value is copied, so both moves have
   // to be trivial, otherwise expected<T const, E> with a trivial copy and a move that is not trivial had no move.
   // With a trivial copy of both the defaulted move is deleted and ignored, and the trivial copy moves the object
+  // A difference from the standard: a value with a trivial copy and a move that is not trivial, and an error with a
+  // trivial move and a copy that is not trivial, move trivially by the standard, but not here (no trivial copy of both)
   static constexpr bool both_are_trivially_move_constructible
     = std::is_trivially_move_constructible_v<value_type> and std::is_trivially_move_constructible_v<error_type>
       and (std::is_trivially_move_constructible_v<std::remove_cv_t<value_type>> or both_are_trivially_copy_constructible);

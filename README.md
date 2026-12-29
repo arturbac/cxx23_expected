@@ -17,6 +17,10 @@ The type is marked `[[nodiscard]]`, so an ignored result gives a warning of the 
 As `std::expected`, `expected<T, E>` with an `E` constructible from any `expected` (`bool` through its explicit
 `operator bool`, `std::any`) does not convert from another `expected<U, G>`.
 
+One difference from the standard: `expected<T const, E>` whose `T` copies trivially but moves not trivially, with an `E`
+that moves trivially but copies not trivially, has a move constructor that is not trivial (the standard makes it
+trivial). The value is stored without const, so a trivial move would move a const value.
+
 ## CMake
 
 The library gives the target `cxx23_expected::cxx23_expected`.
@@ -55,7 +59,7 @@ same translation unit.
 The namespace `cxx23` declares
 `template<concepts::is_expected expected_type> consteval auto adl_decl_trivially_relocatable(expected_type const *) -> bool`;
 the declaration also covers `expected<void, E>`. It is true when the value (or `void`) and the error relocate by copying
-the memory: their move and destruction are trivial, or the type declares the same function for itself. A const value
+the memory: their move, move assignment and destruction are trivial, or the type declares the same function for itself. A const value
 counts as the same type without const, because the expected stores it without const. The parameter is deduced as the
 exact type, so a class derived from expected is not covered: its own members may not allow relocation by copying the
 memory, and it declares the function for itself when they do.

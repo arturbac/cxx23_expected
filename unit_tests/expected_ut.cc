@@ -574,6 +574,10 @@ struct move_only_error_t
 static_assert(std::is_trivially_move_constructible_v<trivial_copy_t const>);
 static_assert(not std::is_trivially_move_constructible_v<trivial_copy_t>);
 static_assert(std::is_nothrow_move_constructible_v<expected<trivial_copy_t const, move_only_error_t>>);
+// a difference from the standard, which makes this move trivial: both declared types move trivially, but the value is
+// kept without const and its move is not trivial, so the defaulted move would be deleted; the move is not trivial here
+static_assert(std::is_trivially_move_constructible_v<move_only_error_t>);
+static_assert(not std::is_trivially_move_constructible_v<expected<trivial_copy_t const, move_only_error_t>>);
 static_assert(std::is_nothrow_move_constructible_v<expected<trivial_copy_t, move_only_error_t>>);
 // the move constructor of trivial_copy_t adds 1: a const value is copied, a value without const is moved
 static_assert(
