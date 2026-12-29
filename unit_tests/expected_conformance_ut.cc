@@ -489,6 +489,22 @@ suite<"expected: construction and assignment"> const construction_suite{
       expect(not result.value()) << "has_value() was taken";
     };
 
+    "conversion to a const bool keeps the error"_test = []
+    {
+      number_t failed{unexpect, 3};
+      number_t const constant{unexpect, 3};
+      expected<bool const, int> const from_variable{failed};
+      expected<bool const, int> const from_constant{constant};
+      expected<bool const, int> const from_temporary{number_t{unexpect, 3}};
+      expect(fatal(not from_variable.has_value())) << "has_value() of a variable was taken as the value";
+      expect(from_variable.error() == 3_i) << "error" << from_variable.error();
+      expect(fatal(not from_constant.has_value())) << "has_value() of a constant was taken as the value";
+      expect(fatal(not from_temporary.has_value())) << "has_value() of a temporary was taken as the value";
+      expected<bool const, int> const from_value{number_t{0}};
+      expect(fatal(from_value.has_value())) << "no value";
+      expect(not from_value.value()) << "has_value() was taken";
+    };
+
     "return of a value and of an error"_test = []
     {
       auto const find{

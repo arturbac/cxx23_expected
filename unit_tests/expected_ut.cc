@@ -207,6 +207,7 @@ static_assert(not concepts::expected_value_constr<int, int, std::in_place_t>);
 static_assert(not concepts::expected_value_constr<int, int, expected<int, int>>);
 static_assert(not concepts::expected_value_constr<int, int, unexpected<int>>);
 static_assert(not concepts::expected_value_constr<bool, int, expected<int, int>>);
+static_assert(not concepts::expected_value_constr<bool const, int, expected<int, int> &>);
 static_assert(not concepts::expected_value_constr<int, int, no_equal_t>);
 
 static_assert(concepts::expected_equal_as_bool<int, int, long, long>);

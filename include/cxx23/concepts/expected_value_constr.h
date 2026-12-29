@@ -14,13 +14,13 @@
 namespace cxx23::concepts
   {
 ///\brief expected<T, E> constructs its value from U: U is not in_place_t, the same expected or an unexpected, and for
-/// T bool not an expected
+/// T bool, also const, not an expected
 template<typename T, typename E, typename U>
 concept expected_value_constr = requires {
   requires not std::same_as<std::remove_cvref_t<U>, std::in_place_t>;
   requires not std::same_as<expected<T, E>, std::remove_cvref_t<U>>;
   requires std::is_constructible_v<T, U>;
   requires not is_unexpected<std::remove_cvref_t<U>>;
-  requires not std::same_as<bool, T> or not is_expected<std::remove_cvref_t<U>>;
+  requires not std::same_as<bool, std::remove_cv_t<T>> or not is_expected<std::remove_cvref_t<U>>;
 };
   }  // namespace cxx23::concepts
