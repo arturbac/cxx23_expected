@@ -490,6 +490,28 @@ static_assert(not std::is_default_constructible_v<expected<only_from_number_t, i
 static_assert(std::is_default_constructible_v<expected<int, only_from_number_t>>);
 static_assert(std::is_nothrow_default_constructible_v<expected<void, only_from_number_t>>);
 
+// A type that neither copies nor moves is a value and an error; the expected with it stays in place too.
+static_assert(not std::is_copy_constructible_v<expected<stays_in_place_t, int>>);
+static_assert(not std::is_move_constructible_v<expected<stays_in_place_t, int>>);
+static_assert(not std::is_copy_assignable_v<expected<stays_in_place_t, int>>);
+static_assert(not std::is_move_assignable_v<expected<stays_in_place_t, int>>);
+static_assert(not std::is_swappable_v<expected<stays_in_place_t, int>>);
+static_assert(not std::is_move_constructible_v<expected<int, stays_in_place_t>>);
+static_assert(not std::is_move_assignable_v<expected<int, stays_in_place_t>>);
+static_assert(not std::is_move_constructible_v<expected<void, stays_in_place_t>>);
+static_assert(not std::is_move_assignable_v<expected<void, stays_in_place_t>>);
+static_assert(not std::is_swappable_v<expected<void, stays_in_place_t>>);
+static_assert(expected<stays_in_place_t, int>{std::in_place, 3}->value == 3);
+static_assert(expected<int, stays_in_place_t>{unexpect, 4}.error().value == 4);
+static_assert(expected<void, stays_in_place_t>{unexpect, 5}.error().value == 5);
+
+// A const value is built and read, but neither assigned nor swapped.
+static_assert(not std::is_copy_assignable_v<expected<int const, int>>);
+static_assert(not std::is_move_assignable_v<expected<int const, int>>);
+static_assert(not std::is_assignable_v<expected<int const, int> &, int>);
+static_assert(not std::is_swappable_v<expected<int const, int>>);
+static_assert(std::is_assignable_v<expected<int const, int> &, unexpected<int>>);
+
 // Relocation does not change what may throw.
 static_assert(std::is_nothrow_swappable_v<expected<relocated_t, relocated_t>>);
 static_assert(std::is_nothrow_swappable_v<expected<void, relocated_t>>);
@@ -882,6 +904,17 @@ suite<"expected: construction and assignment"> const construction_suite{
       };
       expect(find(true).value() == "text") << "no value";
       expect(find(false).error() == std::errc::io_error) << "no error";
+    };
+
+    "emplace of a type that stays in place"_test = []
+    {
+      expected<stays_in_place_t, int> target{unexpect, 1};
+      target.emplace(3);
+      expect(target->value == 3_i) << "value over an error" << target->value;
+      target.emplace(4);
+      expect(target->value == 4_i) << "value over a value" << target->value;
+      target = unexpected{5};
+      expect(target.error() == 5_i) << "error" << target.error();
     };
 
     "a value that only moves"_test = []

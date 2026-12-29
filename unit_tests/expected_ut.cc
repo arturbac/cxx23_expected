@@ -632,6 +632,38 @@ static void do_test(test_result & result)
     result |= run_consteval_test(fn_tmpl);
     result |= run_constexpr_test(fn_tmpl);
   };
+
+  // void volatile and void const volatile are cv void too
+  "expected_void_volatile"_test = [&]
+  {
+    auto const fn_tmpl{
+      []() -> metatests::test_result
+      {
+        auto const check{
+          []<typename value_type>(expected<value_type, int> success)
+          {
+            using expected_type = expected<value_type, int>;
+            static_assert(std::is_same_v<typename expected_type::value_type, value_type>);
+            expected_type failure{unexpect, 3};
+            success.value();
+            constexpr_test(success.has_value() and failure.error() == 3, "expected<cv void, E> has a wrong state");
+            swap(success, failure);
+            constexpr_test(failure.has_value() and success.error() == 3, "expected<cv void, E> did not swap");
+            auto const long_error{success.transform_error([](int error) { return static_cast<long>(error); })};
+            static_assert(std::is_same_v<decltype(long_error), expected<value_type, long> const>);
+            constexpr_test(long_error.error() == 3L, "transform_error of expected<cv void, E> lost the error");
+            expected_type const converted{expected<void, int>{unexpect, 4}};
+            constexpr_test(converted.error() == 4, "conversion from expected<void, E> lost the error");
+          }
+        };
+        check(expected<void volatile, int>{});
+        check(expected<void const volatile, int>{});
+        return test_result{test_result::succeed};
+      }
+    };
+    result |= run_consteval_test(fn_tmpl);
+    result |= run_constexpr_test(fn_tmpl);
+  };
   }
   }  // namespace const_value_test
 
