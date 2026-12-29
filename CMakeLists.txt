@@ -56,10 +56,14 @@ set(CXX23_EXPECTED_HEADERS
     cxx23/concepts/equal_as_bool.h
     cxx23/concepts/error_operand.h
     cxx23/concepts/expected_constraint.h
+    cxx23/concepts/expected_copy_assign.h
     cxx23/concepts/expected_conv_constr.h
     cxx23/concepts/expected_copy_conv_constr.h
     cxx23/concepts/expected_equal_as_bool.h
+    cxx23/concepts/expected_move_assign.h
     cxx23/concepts/expected_move_conv_constr.h
+    cxx23/concepts/expected_unexpected_assign.h
+    cxx23/concepts/expected_value_assign.h
     cxx23/concepts/expected_value_constr.h
     cxx23/concepts/explicit_trivially_relocatable.h
     cxx23/concepts/is_expected.h
@@ -72,9 +76,12 @@ set(CXX23_EXPECTED_HEADERS
     cxx23/concepts/unexpected_error_constr.h
     cxx23/concepts/value_equal_as_bool.h
     cxx23/concepts/value_operand.h
+    cxx23/concepts/void_expected_copy_assign.h
     cxx23/concepts/void_expected_copy_conv_constr.h
     cxx23/concepts/void_expected_equal_as_bool.h
+    cxx23/concepts/void_expected_move_assign.h
     cxx23/concepts/void_expected_move_conv_constr.h
+    cxx23/concepts/void_expected_unexpected_assign.h
     cxx23/detail/error_from_invoke_t.h
     cxx23/detail/expected_from_invoke_t.h
     cxx23/detail/relocate_by_memcpy.h
