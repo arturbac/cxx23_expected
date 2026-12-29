@@ -162,6 +162,8 @@ function(add_compile_fail_test name text)
 endfunction()
 
 add_compile_fail_test(expected_void_error_type "not a valid type for expected error type")
+add_compile_fail_test(expected_and_then_error_type
+                      "the function of and_then returns an expected with the same error type")
 
 # Every header compiles alone: it includes everything that it uses. One source with one include per header.
 add_library(cxx23_expected_headers_alone OBJECT)

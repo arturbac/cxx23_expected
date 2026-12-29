@@ -1371,6 +1371,11 @@ namespace detail
     {
     using expected_type = std::remove_cvref_t<EX>;
     using U = and_then_invoke_result_t<F, decltype(*std::forward<EX>(ex))>;
+    static_assert(concepts::is_expected<U>, "the function of and_then returns an expected");
+    static_assert(
+      std::is_same_v<typename U::error_type, typename expected_type::error_type>,
+      "the function of and_then returns an expected with the same error type"
+    );
     if(ex.has_value())
       if constexpr(std::is_void_v<typename expected_type::value_type>)
         return std::invoke(std::forward<F>(f));
