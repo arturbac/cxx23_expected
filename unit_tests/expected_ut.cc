@@ -540,6 +540,19 @@ static_assert(
   }()
   == 3
 );
+// with an error that copies trivially the defaulted move of expected<T const, E> is deleted and ignored, so the trivial
+// copy moves the object: it stays trivially movable, as in libc++, and the const value is copied
+static_assert(std::is_trivially_move_constructible_v<expected<trivial_copy_t const, int>>);
+static_assert(not std::is_trivially_move_constructible_v<expected<trivial_copy_t, int>>);
+static_assert(
+  []
+  {
+    expected<trivial_copy_t const, int> source{in_place, 1};
+    expected<trivial_copy_t const, int> const target{std::move(source)};
+    return target->value;
+  }()
+  == 1
+);
 
 // expected<T const, E> and expected<T, E> in one translation unit: each defines its own operator==(expected, T2);
 // cl 19.52 took them for one function defined twice (C2995)
@@ -583,6 +596,47 @@ static_assert(derived_result_t{unexpect, 1} == derived_result_t{unexpect, 1});
 static_assert(derived_result_t{unexpect, 1} != derived_result_t{unexpect, 2});
 static_assert(derived_result_t{1} != derived_result_t{unexpect, 1});
 static_assert(derived_result_t{unexpect, 1} == unexpected{1});
+
+// an unexpected and a class derived from this expected are compared by their own operators, not by the one of a value
+static_assert(concepts::value_operand<int, expected<int, int>>);
+static_assert(concepts::value_operand<long, expected<int, int>>);
+static_assert(not concepts::value_operand<concepts_test::no_equal_t, expected<int, int>>);
+static_assert(not concepts::value_operand<expected<int, int>, expected<int, int>>);
+static_assert(not concepts::value_operand<derived_result_t, expected<int, int>>);
+static_assert(not concepts::value_operand<unexpected<int>, expected<int, int>>);
+static_assert(not concepts::value_operand<unexpected<int>, expected<expected<int, int>, int>>);
+
+// an expected as the value compares with unexpected: the derived class compares by the operator of unexpected, as
+// std::expected does; the operator of a value gave false for an error equal to the unexpected
+struct derived_nested_t : expected<expected<int, int>, int>
+  {
+  using expected::expected;
+  };
+
+static_assert(derived_nested_t{unexpect, 1} == unexpected{1});
+static_assert(unexpected{1} == derived_nested_t{unexpect, 1});
+static_assert(derived_nested_t{unexpect, 1} != unexpected{2});
+static_assert(derived_nested_t{expected<int, int>{unexpect, 1}} != unexpected{1});
+
+// a derived class that hides has_value and operator* compares by the members of expected, as std::expected does
+struct hiding_result_t : expected<int, int>
+  {
+  using expected::expected;
+
+  [[nodiscard]]
+  constexpr auto has_value() const noexcept -> bool
+    { return false; }
+
+  [[nodiscard]]
+  constexpr auto operator*() const noexcept -> int
+    { return 0; }
+  };
+
+static_assert(hiding_result_t{1} == 1);
+static_assert(1 == hiding_result_t{1});
+static_assert(hiding_result_t{1} != 2);
+static_assert(hiding_result_t{unexpect, 1} != 1);
+
 // the derived class as the value of another expected compares with the value of that expected
 static_assert(expected<derived_result_t, int>{derived_result_t{1}} == derived_result_t{1});
 static_assert(expected<derived_result_t, int>{derived_result_t{unexpect, 1}} == derived_result_t{unexpect, 1});

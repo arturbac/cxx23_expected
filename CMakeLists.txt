@@ -70,6 +70,7 @@ set(CXX23_EXPECTED_HEADERS
     cxx23/concepts/unexpected_constraint.h
     cxx23/concepts/unexpected_error_constr.h
     cxx23/concepts/value_equal_as_bool.h
+    cxx23/concepts/value_operand.h
     cxx23/concepts/void_expected_copy_conv_constr.h
     cxx23/concepts/void_expected_equal_as_bool.h
     cxx23/concepts/void_expected_move_conv_constr.h

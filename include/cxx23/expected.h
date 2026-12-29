@@ -43,6 +43,7 @@
 #include <cxx23/concepts/unexpected_constraint.h>
 #include <cxx23/concepts/unexpected_error_constr.h>
 #include <cxx23/concepts/value_equal_as_bool.h>
+#include <cxx23/concepts/value_operand.h>
 #include <cxx23/concepts/void_expected_copy_conv_constr.h>
 #include <cxx23/concepts/void_expected_equal_as_bool.h>
 #include <cxx23/concepts/void_expected_move_conv_constr.h>
@@ -297,11 +298,11 @@ private:
     = value_trivially_copy_constructible and error_trivially_copy_constructible;
 
   // the defaulted constructor moves the stored value, which has no const; a const value is copied, so both moves have
-  // to be trivial, otherwise expected<T const, E> with a trivial copy and a move that is not trivial had no move
+  // to be trivial, otherwise expected<T const, E> with a trivial copy and a move that is not trivial had no move.
+  // With a trivial copy of both the defaulted move is deleted and ignored, and the trivial copy moves the object
   static constexpr bool both_are_trivially_move_constructible
-    = std::is_trivially_move_constructible_v<value_type>
-      and std::is_trivially_move_constructible_v<std::remove_cv_t<value_type>>
-      and std::is_trivially_move_constructible_v<error_type>;
+    = std::is_trivially_move_constructible_v<value_type> and std::is_trivially_move_constructible_v<error_type>
+      and (std::is_trivially_move_constructible_v<std::remove_cv_t<value_type>> or both_are_trivially_copy_constructible);
 
     // T may be const (C++23); the member is not, like in libstdc++, so std::construct_at and the relocation take its
     // address; the access returns T, so the value stays const for the user. A move takes the value as T &&, so a const
@@ -960,11 +961,17 @@ public:
   // a parameter of the type `expected` itself and not `expected<V, error_type>`: cl took the operators of
   // expected<T const, E> and expected<T, E> for one function template defined twice (C2995).
   // X derived from expected compares as std::expected does; T2 derived from this expected is compared by the operator
-  // of two expected, otherwise two derived objects with errors would compare the value of one with the other
-  template<typename T2, std::derived_from<expected> X>
-    requires(not std::derived_from<T2, expected>) and concepts::value_equal_as_bool<value_type, T2>
-  friend constexpr auto operator==(X const & x, T2 const & val) noexcept(noexcept(*x == val)) -> bool
-    { return x.has_value() and (*x == val); }
+  // of two expected, otherwise two derived objects with errors would compare the value of one with the other; an
+  // unexpected by the operator of unexpected, which needs a conversion of X to its base and so loses to this one.
+  // The members of the base, like std::expected: X may hide has_value or operator*. X stands first: its constraint is
+  // checked first, so a T2 that compares with expected through this operator does not depend on itself
+  template<std::derived_from<expected> X, concepts::value_operand<expected> T2>
+  friend constexpr auto
+    operator==(X const & x, T2 const & val) noexcept(noexcept(*static_cast<expected const &>(x) == val)) -> bool
+    {
+    expected const & base{x};
+    return base.has_value() and (*base == val);
+    }
 
   template<typename E2>
     requires concepts::equal_as_bool<error_type, E2>
@@ -1521,6 +1528,7 @@ namespace detail
     {
     // Moves the value of one object to the place of the error of the other and back. V is the declared type of the
     // value: the storage keeps T without const, but a const value is copied, as the constraints of swap ask.
+    // V, T and E without concepts: a private helper of swap_dispatch, whose callers constrain them by swap_constraints
     template<typename V, typename T, typename E>
     static constexpr void exchange(
       T * l_value, E * l_error, T * r_value, E * r_error
