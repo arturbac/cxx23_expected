@@ -272,6 +272,35 @@ struct constant_move_may_fail_t
 
 namespace
   {
+// Tells how an operation passed its argument to the function.
+struct category_t
+  {
+  constexpr auto operator()(int &) const noexcept -> int { return 1; }
+
+  constexpr auto operator()(int const &) const noexcept -> int { return 2; }
+
+  constexpr auto operator()(int &&) const noexcept -> int { return 3; }
+
+  constexpr auto operator()(int const &&) const noexcept -> int { return 4; }
+  };
+
+template<typename result_type>
+struct category_as_value_t
+  {
+  constexpr auto operator()(auto && argument) const noexcept -> result_type
+    { return result_type{category_t{}(std::forward<decltype(argument)>(argument))}; }
+  };
+
+// The four ways to call an operation of one object; true when each gives the number expected for it.
+template<typename X>
+constexpr auto in_each_category(X const & source, auto const & operation, int first, int step) -> bool
+  {
+  X object{source};
+  X const constant{source};
+  return operation(object) == first and operation(constant) == first + step
+         and operation(std::move(object)) == first + 2 * step and operation(std::move(constant)) == first + 3 * step;
+  }
+
 using expected_conformance::assignment_fails_t;
 using expected_conformance::constant_move_may_fail_t;
 using expected_conformance::construction_fails_t;
@@ -681,6 +710,53 @@ suite<"expected: exceptions reach the caller"> const exceptions_suite{
         }
     };
 
+    "value() of each category throws the error"_test = []
+    {
+      auto const thrown_error{
+        [](auto && x) -> int
+        {
+          try
+            {
+            static_cast<void>(std::forward<decltype(x)>(x).value());
+            }
+          catch(cxx23::bad_expected_access<int> const & exception)
+            {
+            return exception.error();
+            }
+          return 0;
+        }
+      };
+      auto const thrown_nothing{
+        [](auto && x) -> int
+        {
+          try
+            {
+            std::forward<decltype(x)>(x).value();
+            }
+          catch(cxx23::bad_expected_access<int> const & exception)
+            {
+            return exception.error();
+            }
+          return 0;
+        }
+      };
+      expect(in_each_category(number_t{unexpect, 3}, thrown_error, 3, 0)) << "with a value type";
+      expect(in_each_category(nothing_t{unexpect, 3}, thrown_nothing, 3, 0)) << "without a value type";
+    };
+
+    "value() of a temporary moves the error to the exception"_test = []
+    {
+      try
+        {
+        static_cast<void>(expected<int, move_only_t>{unexpect, std::make_unique<int>(3)}.value());
+        expect(false) << "no exception";
+        }
+      catch(cxx23::bad_expected_access<move_only_t> const & exception)
+        {
+        expect(*exception.error().value == 3_i) << "error" << *exception.error().value;
+        }
+    };
+
     "value() without a value"_test = []
     {
       expect(
@@ -1048,6 +1124,85 @@ suite<"expected: other results from a result"> const monadic_suite{
           .value()
         == 5_i
       ) << "or_else";
+    };
+
+    // for each operation: the category that the function gets, then the state that the operation only passes on
+    "each category of the object reaches the function"_test = []
+    {
+      number_t const value{5};
+      number_t const error{unexpect, 6};
+      nothing_t const nothing;
+      nothing_t const failed{unexpect, 6};
+      auto const and_then{[](auto && x)
+                          { return *std::forward<decltype(x)>(x).and_then(category_as_value_t<number_t>{}); }};
+      auto const and_then_error{
+        [](auto && x) { return std::forward<decltype(x)>(x).and_then(category_as_value_t<number_t>{}).error(); }
+      };
+      expect(in_each_category(value, and_then, 1, 1)) << "and_then of a value";
+      expect(in_each_category(error, and_then_error, 6, 0)) << "and_then of an error";
+      auto const transform{[](auto && x) { return *std::forward<decltype(x)>(x).transform(category_t{}); }};
+      auto const transform_failed{[](auto && x)
+                                  { return std::forward<decltype(x)>(x).transform(category_t{}).error(); }};
+      expect(in_each_category(value, transform, 1, 1)) << "transform of a value";
+      expect(in_each_category(error, transform_failed, 6, 0)) << "transform of an error";
+      auto const or_else{[](auto && x)
+                         { return *std::forward<decltype(x)>(x).or_else(category_as_value_t<number_t>{}); }};
+      expect(in_each_category(error, or_else, 1, 1)) << "or_else of an error";
+      expect(in_each_category(value, or_else, 5, 0)) << "or_else of a value";
+      auto const transform_error{[](auto && x)
+                                 { return std::forward<decltype(x)>(x).transform_error(category_t{}).error(); }};
+      auto const transform_error_value{[](auto && x)
+                                       { return *std::forward<decltype(x)>(x).transform_error(category_t{}); }};
+      expect(in_each_category(error, transform_error, 1, 1)) << "transform_error of an error";
+      expect(in_each_category(value, transform_error_value, 5, 0)) << "transform_error of a value";
+
+      auto const void_and_then{[](auto && x)
+                               { return *std::forward<decltype(x)>(x).and_then([] { return number_t{7}; }); }};
+      auto const void_and_then_error{
+        [](auto && x) { return std::forward<decltype(x)>(x).and_then([] { return number_t{7}; }).error(); }
+      };
+      expect(in_each_category(nothing, void_and_then, 7, 0)) << "and_then without a value type";
+      expect(in_each_category(failed, void_and_then_error, 6, 0)) << "and_then of an error without a value type";
+      auto const void_transform{[](auto && x) { return *std::forward<decltype(x)>(x).transform([] { return 7; }); }};
+      auto const void_transform_failed{[](auto && x)
+                                       { return std::forward<decltype(x)>(x).transform([] { return 7; }).error(); }};
+      expect(in_each_category(nothing, void_transform, 7, 0)) << "transform without a value type";
+      expect(in_each_category(failed, void_transform_failed, 6, 0)) << "transform of an error without a value type";
+      auto const void_or_else{
+        [](auto && x)
+        {
+          return std::forward<decltype(x)>(x)
+            .or_else([](auto && error_value)
+                     { return nothing_t{unexpect, category_t{}(std::forward<decltype(error_value)>(error_value))}; })
+            .error();
+        }
+      };
+      auto const void_or_else_value{
+        [](auto && x)
+        { return int(std::forward<decltype(x)>(x).or_else([](int) { return nothing_t{unexpect, 1}; }).has_value()); }
+      };
+      expect(in_each_category(failed, void_or_else, 1, 1)) << "or_else of an error without a value type";
+      expect(in_each_category(nothing, void_or_else_value, 1, 0)) << "or_else without a value type";
+      auto const void_transform_value{
+        [](auto && x) { return int(std::forward<decltype(x)>(x).transform_error(category_t{}).has_value()); }
+      };
+      expect(in_each_category(failed, transform_error, 1, 1)) << "transform_error of an error without a value type";
+      expect(in_each_category(nothing, void_transform_value, 1, 0)) << "transform_error without a value type";
+    };
+
+    "value_or and error_or of a temporary"_test = []
+    {
+      using owner_t = expected<std::unique_ptr<int>, std::unique_ptr<long>>;
+      expect(*owner_t{std::make_unique<int>(1)}.value_or(std::make_unique<int>(2)) == 1_i) << "value_or of a value";
+      expect(*owner_t{unexpect, std::make_unique<long>(3)}.value_or(std::make_unique<int>(2)) == 2_i)
+        << "value_or of an error";
+      expect(*owner_t{unexpect, std::make_unique<long>(3)}.error_or(std::make_unique<long>(4)) == 3_l)
+        << "error_or of an error";
+      expect(*owner_t{std::make_unique<int>(1)}.error_or(std::make_unique<long>(4)) == 4_l) << "error_or of a value";
+      using nothing_owner_t = expected<void, std::unique_ptr<long>>;
+      expect(*nothing_owner_t{unexpect, std::make_unique<long>(3)}.error_or(std::make_unique<long>(4)) == 3_l)
+        << "error_or of an error without a value type";
+      expect(*nothing_owner_t{}.error_or(std::make_unique<long>(4)) == 4_l) << "error_or without a value type";
     };
 
     "transform and transform_error to a type that stays in place"_test = []
