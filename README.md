@@ -42,6 +42,14 @@ target_link_libraries(my_target PRIVATE cxx23_expected::cxx23_expected)
 Installed: `find_package(cxx23_expected 1.0 CONFIG REQUIRED)`. The package version is compatible within the same major
 version.
 
+The library is header-only by default. With the option `CXX23_EXPECTED_STATIC=ON` it is a static library (position
+independent code, so it can go into a shared library too): `what()`, the vtable and the typeinfo of
+`bad_expected_access<void>` have one definition in the library instead of a weak copy in every translation unit that
+uses them, which gives smaller object files and less work for the linker. The behaviour at run time is the same. The
+target defines `CXX23_EXPECTED_STATIC_LIBRARY` for every translation unit that links it; all translation units of a
+program have to see the header the same way, so the header-only form and the static library are not mixed in one
+program. The installed package of the static library is bound to the architecture it was built for.
+
 The unit tests are built when the library is the top project (option `CXX23_EXPECTED_ENABLE_TESTS`).
 
 ## Version of the interface

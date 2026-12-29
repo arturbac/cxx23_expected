@@ -174,7 +174,10 @@ unexpected(E) -> unexpected<E>;
 template<typename E>
 class bad_expected_access;
 
-#ifdef __clang__
+// CXX23_EXPECTED_STATIC_LIBRARY comes from the target cxx23_expected built with the CMake option CXX23_EXPECTED_STATIC:
+// the destructor and what() are defined in source/expected.cc, so the vtable and the typeinfo of the class have one
+// definition in the library. Without it the library is header-only.
+#if not defined(CXX23_EXPECTED_STATIC_LIBRARY) and defined(__clang__)
 #pragma clang diagnostic push
 // header-only library: no translation unit for an out-of-line key function,
 // the vtable is emitted inline in each translation unit and merged by the linker
@@ -187,19 +190,28 @@ protected:
   bad_expected_access() = default;
   bad_expected_access(bad_expected_access const &) noexcept = default;
   bad_expected_access(bad_expected_access &&) noexcept = default;
+#ifdef CXX23_EXPECTED_STATIC_LIBRARY
+  ~bad_expected_access() override;
+#else
   ~bad_expected_access() override = default;
+#endif
 
   bad_expected_access & operator=(bad_expected_access const & r) noexcept = default;
   bad_expected_access & operator=(bad_expected_access && r) noexcept = default;
 
 public:
+#ifdef CXX23_EXPECTED_STATIC_LIBRARY
+  [[nodiscard]]
+  char const * what() const noexcept override;
+#else
   [[nodiscard]]
   char const * what() const noexcept override
     {
     return "access to expected value without value";
     }
+#endif
   };
-#ifdef __clang__
+#if not defined(CXX23_EXPECTED_STATIC_LIBRARY) and defined(__clang__)
 #pragma clang diagnostic pop
 #endif
 

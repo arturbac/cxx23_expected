@@ -139,6 +139,13 @@ else()
         ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
         -Werror=weak-vtables -I${PROJECT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/compile_pass/expected_weak_vtables.cc)
+    # the declaration of the static library has an out-of-line key function, so no pragma is needed there
+    add_test(
+      NAME expected_weak_vtables_static
+      COMMAND
+        ${CMAKE_CXX_COMPILER} ${expected_compiler_flags} -std=c++${CMAKE_CXX_STANDARD} -fsyntax-only
+        -Werror=weak-vtables -DCXX23_EXPECTED_STATIC_LIBRARY -I${PROJECT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/compile_pass/expected_weak_vtables.cc)
   endif()
 endif()
 
@@ -185,3 +192,27 @@ endforeach()
 target_link_libraries(cxx23_expected_headers_alone PRIVATE cxx23_expected::cxx23_expected)
 target_compile_options(cxx23_expected_headers_alone PRIVATE ${CXX23_EXPECTED_COMPILE_OPTIONS})
 add_dependencies(unit_tests cxx23_expected_headers_alone)
+
+# The static library (option CXX23_EXPECTED_STATIC) has the only definition of the vtable and the typeinfo of
+# bad_expected_access<void>; a translation unit of a user that throws and catches bad_expected_access<E> has only
+# references to them. Header-only: every such translation unit has a weak copy.
+add_library(cxx23_expected_vtable_user OBJECT compile_pass/expected_weak_vtables.cc)
+target_link_libraries(cxx23_expected_vtable_user PRIVATE cxx23_expected::cxx23_expected)
+target_compile_options(cxx23_expected_vtable_user PRIVATE ${CXX23_EXPECTED_COMPILE_OPTIONS})
+add_dependencies(unit_tests cxx23_expected_vtable_user)
+if(CXX23_EXPECTED_STATIC)
+  # the source of the library with the same warnings as the tests
+  target_compile_options(cxx23_expected PRIVATE ${CXX23_EXPECTED_COMPILE_OPTIONS})
+  if(NOT MSVC AND CMAKE_NM)
+    add_test(
+      NAME expected_static_symbols_library
+      COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DEXPECT=defined -DFILES=$<TARGET_FILE:cxx23_expected> -P
+              ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_symbols.cmake)
+    add_test(
+      NAME expected_static_symbols_user
+      COMMAND
+        ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DEXPECT=undefined
+        "-DFILES=$<JOIN:$<TARGET_OBJECTS:cxx23_expected_vtable_user>,|>" -P
+        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_symbols.cmake)
+  endif()
+endif()
