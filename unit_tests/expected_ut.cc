@@ -327,6 +327,11 @@ static_assert(concepts::void_expected_unexpected_assign<int, long const &>);
 static_assert(not concepts::void_expected_unexpected_assign<int, no_equal_t>);
 static_assert(not concepts::void_expected_unexpected_assign<int const, int>);
 
+static_assert(concepts::converts_from_expected<std::any, int, int>);
+static_assert(concepts::converts_from_expected<bool, int, int>);
+static_assert(not concepts::converts_from_expected<int, int, int>);
+static_assert(not concepts::converts_from_expected<std::string, int, int>);
+
 static_assert(concepts::expected_default_constr<int>);
 static_assert(concepts::expected_default_constr<std::string>);
 static_assert(not concepts::expected_default_constr<not_default_t>);

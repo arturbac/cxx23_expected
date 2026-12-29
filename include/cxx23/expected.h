@@ -29,6 +29,7 @@
 #include <cxx23/concepts/both_trivially_copy_constructible.h>
 #include <cxx23/concepts/both_trivially_destructible.h>
 #include <cxx23/concepts/both_trivially_move_constructible.h>
+#include <cxx23/concepts/converts_from_expected.h>
 #include <cxx23/concepts/equal_as_bool.h>
 #include <cxx23/concepts/expected_constraint.h>
 #include <cxx23/concepts/expected_conv_constr.h>
@@ -366,11 +367,19 @@ public:
       std::construct_at(std::addressof(error_), std::move(rh.error_));
     }
 
+  // explicit unless both the value and the error convert implicitly; a name keeps the declaration readable.
+  // U and G without concepts: the constructor that uses these names constrains them
+  template<typename U, typename G>
+  static constexpr bool copy_conv_explicit
+    = not std::is_convertible_v<std::add_lvalue_reference_t<U const>, T> or not std::is_convertible_v<G const &, E>;
+
+  template<typename U, typename G>
+  static constexpr bool copy_conv_nothrow
+    = std::is_nothrow_constructible_v<value_type, U const &> and std::is_nothrow_constructible_v<error_type, G const &>;
+
   template<typename U, typename G>
     requires concepts::expected_copy_conv_constr<T, E, U, G>
-  constexpr explicit(not std::is_convertible_v<std::add_lvalue_reference_t<U const>, T> or not std::is_convertible_v<G const &, E>) expected(
-    expected<U, G> const & rh
-  ) noexcept(std::is_nothrow_constructible_v<value_type, U const &> and std::is_nothrow_constructible_v<error_type, G const &>) :
+  constexpr explicit(copy_conv_explicit<U, G>) expected(expected<U, G> const & rh) noexcept(copy_conv_nothrow<U, G>) :
       has_value_{rh.has_value()}
     {
     if(has_value_) [[likely]]

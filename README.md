@@ -59,24 +59,25 @@ same translation unit.
 The namespace `cxx23` declares
 `template<concepts::is_expected expected_type> consteval auto adl_decl_trivially_relocatable(expected_type const *) -> bool`;
 the declaration also covers `expected<void, E>`. It is true when the value (or `void`) and the error relocate by copying
-the memory: their move, move assignment and destruction are trivial, or the type declares the same function for itself. A const value
-counts as the same type without const, because the expected stores it without const. The parameter is deduced as the
-exact type, so a class derived from expected is not covered: its own members may not allow relocation by copying the
-memory, and it declares the function for itself when they do.
-Containers that find this function by argument dependent lookup, like those of
-[small_vectors](https://github.com/arturbac/small_vectors), move an expected by copying the memory without another header.
+the memory: their move, move assignment and destruction are trivial, or the type declares the same function for itself.
+A const value counts as the same type without const, because the expected stores it without const. The parameter is
+deduced as the exact type, so a class derived from expected is not covered: its own members may not allow relocation by
+copying the memory, and it declares the function for itself when they do. Containers that find this function by argument
+dependent lookup, like those of [small_vectors](https://github.com/arturbac/small_vectors), move an expected by copying
+the memory without another header.
 
 The expected uses the same rule itself when it changes the state of an object: a swap of a value and an error, a swap of
-`expected<void, E>` and an assignment that replaces a value by an error or back when both the construction and the move of
-the new object may throw. The old object then moves by copying the memory instead of its move constructor and destructor,
-and comes back the same way when the construction throws; in a swap both the value and the error must relocate. In constant
-evaluation the expected always moves. `noexcept` and the constraints of the operations do not change.
+`expected<void, E>` and an assignment that replaces a value by an error or back when both the construction and the move
+of the new object may throw. The old object then moves by copying the memory instead of its move constructor and
+destructor, and comes back the same way when the construction throws; in a swap both the value and the error must
+relocate. In constant evaluation the expected always moves. `noexcept` and the constraints of the operations do not
+change.
 
 ## Concepts
 
 Every concept of `cxx23::concepts` is in its own header `<cxx23/concepts/NAME.h>`, which includes only what the concept
-uses; code that needs only a concept does not include the whole class. Concepts that name `expected` or `unexpected` take
-the declarations from `<cxx23/expected_fwd.h>`. `<cxx23/expected.h>` includes all of them.
+uses; code that needs only a concept does not include the whole class. Concepts that name `expected` or `unexpected`
+take the declarations from `<cxx23/expected_fwd.h>`. `<cxx23/expected.h>` includes all of them.
 
 ```cpp
 #include <cxx23/concepts/is_expected.h>
@@ -98,8 +99,12 @@ auto log_result(Result const & result) -> void;
 | `trivially_relocatable.h` | the type relocates by copying the memory: trivially or by its declaration |
 | `unexpected_error_constr.h` | `unexpected<E>` constructs its error from the argument |
 | `expected_value_constr.h` | `expected<T, E>` constructs its value from the argument |
-| `expected_conv_constr.h`, `expected_copy_conv_constr.h`, `expected_move_conv_constr.h`, `void_expected_copy_conv_constr.h`, `void_expected_move_conv_constr.h` | `expected<T, E>` converts from another `expected<U, G>` |
-| `expected_equal_as_bool.h`, `value_equal_as_bool.h`, `void_expected_equal_as_bool.h` | `expected` compares with another `expected` or with a value |
+| `converts_from_expected.h` | `T` constructs or converts from an `expected<U, G>` |
+| `expected_conv_constr.h` | `expected<T, E>` may convert from another `expected<U, G>` |
+| `void_expected_copy_conv_constr.h`, `void_expected_move_conv_constr.h` | as above, for `expected<void, E>` |
+| `void_expected_copy_conv_constr.h`, `void_expected_move_conv_constr.h` | the same for `expected<void, E>` |
+| `expected_equal_as_bool.h`, `void_expected_equal_as_bool.h` | `expected` compares with another `expected` |
+| `value_equal_as_bool.h` | `expected` compares with a value |
 | `value_operand.h` | a value compares with an `expected` by the operator of a value |
 | `error_operand.h` | an `unexpected` compares with an `expected` by the operator of `unexpected` |
 | `expected_default_constr.h` | `expected<T, E>` has a default constructor |
