@@ -30,6 +30,7 @@ struct to_number_t
 template<cxx23::concepts::is_expected result_type>
 struct to_result_t
   {
+  // Args: anything, as said above
   template<typename... Args>
   constexpr auto operator()(Args &&...) const noexcept -> result_type
     { return result_type{}; }
@@ -390,7 +391,8 @@ struct category_as_value_t
 
 // The four ways to call an operation of one object; true when each gives the number expected for it.
 template<cxx23::concepts::is_expected X>
-constexpr auto in_each_category(X const & source, auto const & operation, int first, int step) -> bool
+constexpr auto in_each_category(X const & source, std::invocable<X &> auto const & operation, int first, int step)
+  -> bool
   {
   X object{source};
   X const constant{source};

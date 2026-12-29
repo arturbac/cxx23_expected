@@ -13,7 +13,8 @@
 namespace cxx23::detail
   {
 // Builds an expected with the result of a function as its value or its error; a friend of expected, which keeps the
-// constructors private.
+// constructors private. F and Args without concepts at the parameters: the domain of F depends on Args, so it is
+// std::invocable<F, Args...> in the requires-clause; Args are any arguments of the function.
 struct expected_from_invoke_t
   {
   template<concepts::is_expected expected_type, typename F, typename... Args>

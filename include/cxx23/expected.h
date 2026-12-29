@@ -320,7 +320,9 @@ private:
   constexpr auto declared_value() noexcept [[clang::lifetimebound]] -> value_type & { return value_; }
 
   // The result of the function is built in the storage of the object, so its type needs neither a copy nor a move.
-  // Parentheses, not braces: braces would choose a constructor from std::initializer_list
+  // Parentheses, not braces: braces would choose a constructor from std::initializer_list.
+  // F and Args without concepts at the parameters: the domain of F depends on Args, so it is std::invocable<F, Args...>
+  // in the requires-clause; Args are any arguments of the function
   template<typename F, typename... Args>
     requires std::invocable<F, Args...>
   constexpr explicit expected(detail::value_from_invoke_t, F && f, Args &&... args) :
@@ -329,6 +331,7 @@ private:
     {
     }
 
+  // F and Args: as in the constructor above
   template<typename F, typename... Args>
     requires std::invocable<F, Args...>
   constexpr explicit expected(detail::error_from_invoke_t, F && f, Args &&... args) :
@@ -1036,7 +1039,8 @@ private:
 
   bool has_value_;
 
-  // as in expected<T, E>: the result of the function is built in the storage of the object
+  // as in expected<T, E>: the result of the function is built in the storage of the object; F and Args without concepts
+  // at the parameters for the same reason
   template<typename F, typename... Args>
     requires std::invocable<F, Args...>
   constexpr explicit expected(detail::error_from_invoke_t, F && f, Args &&... args) :
