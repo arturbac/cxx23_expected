@@ -326,6 +326,40 @@ static_assert(not concepts::void_expected_move_assign<int const>);
 static_assert(concepts::void_expected_unexpected_assign<int, long const &>);
 static_assert(not concepts::void_expected_unexpected_assign<int, no_equal_t>);
 static_assert(not concepts::void_expected_unexpected_assign<int const, int>);
+
+static_assert(concepts::expected_default_constr<int>);
+static_assert(concepts::expected_default_constr<std::string>);
+static_assert(not concepts::expected_default_constr<not_default_t>);
+
+static_assert(concepts::both_trivially_copy_constructible<int, int>);
+static_assert(concepts::both_trivially_copy_constructible<void, int>);
+static_assert(concepts::both_trivially_copy_constructible<void const, int>);
+static_assert(not concepts::both_trivially_copy_constructible<std::string, int>);
+static_assert(not concepts::both_trivially_copy_constructible<int, std::string>);
+static_assert(not concepts::both_trivially_copy_constructible<void, std::string>);
+
+static_assert(concepts::both_trivially_move_constructible<int, int>);
+static_assert(concepts::both_trivially_move_constructible<int const, int>);
+static_assert(concepts::both_trivially_move_constructible<void, int>);
+static_assert(not concepts::both_trivially_move_constructible<std::string, int>);
+static_assert(not concepts::both_trivially_move_constructible<void, std::string>);
+static_assert(not concepts::both_trivially_move_constructible<int, throwing_move_t>);
+
+static_assert(concepts::both_trivially_destructible<int, int>);
+static_assert(concepts::both_trivially_destructible<void, int>);
+static_assert(not concepts::both_trivially_destructible<std::string, int>);
+static_assert(not concepts::both_trivially_destructible<void, std::string>);
+
+static_assert(concepts::or_default<int, int const &, long>);
+static_assert(concepts::or_default<throwing_move_t, throwing_move_t, throwing_move_t>);
+static_assert(not concepts::or_default<throwing_move_t, throwing_move_t const &, throwing_move_t>);
+static_assert(not concepts::or_default<int, int const &, no_equal_t>);
+static_assert(not concepts::or_default<not_movable_t, not_movable_t, not_movable_t>);
+
+static_assert(concepts::nothrow_constructible_from<int, long>);
+static_assert(concepts::nothrow_constructible_from<std::string>);
+static_assert(not concepts::nothrow_constructible_from<std::string, char const *>);
+static_assert(not concepts::nothrow_constructible_from<int, no_equal_t>);
   }  // namespace concepts_test
 
 namespace relocation_test
@@ -635,6 +669,9 @@ static_assert(std::is_nothrow_move_constructible_v<expected<trivial_copy_t const
 // kept without const and its move is not trivial, so the defaulted move would be deleted; the move is not trivial here
 static_assert(std::is_trivially_move_constructible_v<move_only_error_t>);
 static_assert(not std::is_trivially_move_constructible_v<expected<trivial_copy_t const, move_only_error_t>>);
+static_assert(not concepts::both_trivially_move_constructible<trivial_copy_t const, move_only_error_t>);
+static_assert(concepts::both_trivially_move_constructible<trivial_copy_t const, int>);
+static_assert(not concepts::both_trivially_move_constructible<trivial_copy_t, int>);
 static_assert(std::is_nothrow_move_constructible_v<expected<trivial_copy_t, move_only_error_t>>);
 // the move constructor of trivial_copy_t adds 1: a const value is copied, a value without const is moved
 static_assert(

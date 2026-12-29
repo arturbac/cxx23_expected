@@ -100,6 +100,18 @@ auto log_result(Result const & result) -> void;
 | `expected_value_constr.h` | `expected<T, E>` constructs its value from the argument |
 | `expected_conv_constr.h`, `expected_copy_conv_constr.h`, `expected_move_conv_constr.h`, `void_expected_copy_conv_constr.h`, `void_expected_move_conv_constr.h` | `expected<T, E>` converts from another `expected<U, G>` |
 | `expected_equal_as_bool.h`, `value_equal_as_bool.h`, `void_expected_equal_as_bool.h` | `expected` compares with another `expected` or with a value |
+| `value_operand.h` | a value compares with an `expected` by the operator of a value |
+| `error_operand.h` | an `unexpected` compares with an `expected` by the operator of `unexpected` |
+| `expected_default_constr.h` | `expected<T, E>` has a default constructor |
+| `both_trivially_copy_constructible.h` | the copy constructor of `expected<T, E>` is trivial |
+| `both_trivially_move_constructible.h` | the move constructor of `expected<T, E>` is trivial |
+| `both_trivially_destructible.h` | the destructor of `expected<T, E>` is trivial |
+| `expected_copy_assign.h`, `expected_move_assign.h` | `expected<T, E>` takes the copy or move assignment |
+| `expected_value_assign.h`, `expected_unexpected_assign.h` | `expected<T, E>` takes a value or an `unexpected` |
+| `void_expected_copy_assign.h`, `void_expected_move_assign.h` | `expected<void, E>` takes the copy or move assignment |
+| `void_expected_unexpected_assign.h` | `expected<void, E>` takes an `unexpected` |
+| `or_default.h` | `value_or` and `error_or` take the default |
+| `nothrow_constructible_from.h` | `emplace` builds the value without an exception |
 
 The concepts of conversion need a complete `expected<U, G>`, as in the constructors that use them.
 

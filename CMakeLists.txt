@@ -53,12 +53,16 @@ target_compile_options(cxx23_expected INTERFACE $<$<CXX_COMPILER_ID:GNU>:-Wno-at
 set(CXX23_EXPECTED_HEADERS
     cxx23/expected.h
     cxx23/expected_fwd.h
+    cxx23/concepts/both_trivially_copy_constructible.h
+    cxx23/concepts/both_trivially_destructible.h
+    cxx23/concepts/both_trivially_move_constructible.h
     cxx23/concepts/equal_as_bool.h
     cxx23/concepts/error_operand.h
     cxx23/concepts/expected_constraint.h
-    cxx23/concepts/expected_copy_assign.h
     cxx23/concepts/expected_conv_constr.h
+    cxx23/concepts/expected_copy_assign.h
     cxx23/concepts/expected_copy_conv_constr.h
+    cxx23/concepts/expected_default_constr.h
     cxx23/concepts/expected_equal_as_bool.h
     cxx23/concepts/expected_move_assign.h
     cxx23/concepts/expected_move_conv_constr.h
@@ -70,6 +74,8 @@ set(CXX23_EXPECTED_HEADERS
     cxx23/concepts/is_unexpected.h
     cxx23/concepts/not_expected.h
     cxx23/concepts/not_same_as.h
+    cxx23/concepts/nothrow_constructible_from.h
+    cxx23/concepts/or_default.h
     cxx23/concepts/swap_constraints.h
     cxx23/concepts/trivially_relocatable.h
     cxx23/concepts/unexpected_constraint.h
