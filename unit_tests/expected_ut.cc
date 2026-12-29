@@ -477,6 +477,34 @@ struct const_assigned_t
     }
   };
 
+// an error whose copy and move may throw: swap of a value with such an error keeps the value aside, not the error
+struct throwing_error_t
+  {
+  int code{};
+
+  constexpr explicit throwing_error_t(int c) noexcept : code{c} {}
+
+  constexpr throwing_error_t(throwing_error_t const & other) noexcept(false) : code{other.code} {}
+
+  constexpr throwing_error_t(throwing_error_t && other) noexcept(false) : code{other.code} {}
+
+  constexpr auto operator=(throwing_error_t const & other) noexcept(false) -> throwing_error_t &
+    {
+    code = other.code;
+    return *this;
+    }
+
+  constexpr auto operator=(throwing_error_t && other) noexcept(false) -> throwing_error_t &
+    {
+    code = other.code;
+    return *this;
+    }
+
+  constexpr ~throwing_error_t() = default;
+  };
+
+static_assert(not std::is_nothrow_move_constructible_v<throwing_error_t>);
+
 // a trivial copy and a move that is not trivial: a const value is copied trivially, but the value is kept without
 // const, so a defaulted move constructor of expected<T const, E> would move it; with an error that only moves,
 // expected<T const, E> had no move constructor at all
@@ -777,6 +805,41 @@ static void do_test(test_result & result)
         constexpr_test(
           lhs->value == 2 and rhs->value == 1 and lhs->swaps == 1 and rhs->swaps == 1,
           "swap did not swap two const values through their swap"
+        );
+        }
+        {
+        expected<const_assigned_t const, throwing_error_t> with_value{in_place, 1};
+        expected<const_assigned_t const, throwing_error_t> with_error{unexpect, 2};
+        with_value.swap(with_error);
+        constexpr_test(
+          with_error->value == 1 and with_error->copies == 2 and with_error->moves == 0
+            and with_value.error().code == 2,
+          "swap with an error that may throw did not copy a const value aside and back"
+        );
+        }
+        {
+        expected<const_assigned_t const, int> target{in_place, 1};
+        expected<const_assigned_t const, int> const source{in_place, 2};
+        target = source;
+        constexpr_test(
+          target->value == 2 and target->const_assignments == 1 and target->move_assignments == 0,
+          "the copy assignment did not assign a const value as const"
+        );
+        }
+        {
+        expected<const_assigned_t const, int> target{in_place, 1};
+        target = const_assigned_t{2};
+        constexpr_test(
+          target->value == 2 and target->const_assignments == 1 and target->move_assignments == 0,
+          "the assignment of a value did not assign a const value as const"
+        );
+        }
+        {
+        expected<const_assigned_t const, int> target{unexpect, 1};
+        target = const_assigned_t{2};
+        constexpr_test(
+          target->value == 2 and target->moves == 1 and target->copies == 0,
+          "the assignment of a value in place of an error did not build the value from it"
         );
         }
         {
